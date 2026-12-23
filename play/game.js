@@ -321,7 +321,13 @@ $("install").onclick=async()=>{
     :/Android/.test(navigator.userAgent)?"From Chrome’s menu, choose Add to Home screen or Install app."
     :"Choose Install GeoSwiper in your browser’s address bar or menu. In Safari on Mac, choose File → Add to Dock.";
 };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/play/sw.js").catch(()=>{});
+if ("serviceWorker" in navigator) {
+  const sw=navigator.serviceWorker;
+  const ready=()=>{ $("available").hidden=!sw.controller; };
+  sw.addEventListener("controllerchange",ready);
+  sw.register("/play/sw.js").then(ready).catch(()=>{});
+  ready();
+}
 accountReady=refresh();
 newGame();
 if (location.hash==="#login") {

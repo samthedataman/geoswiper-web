@@ -127,3 +127,10 @@ dialog #error,dialog #logout-error{color:#ff9886}
  .progress,.stats{padding:7px 11px;font-size:13px}
  .stats b{font-size:16px}
 }
+#available{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#available:before{content:"";width:7px;height:7px;background:var(--palm);border-radius:50%}
+#available:not([hidden])+#saved{border-left:1px solid #ffffff35;padding-left:9px}
+@media(max-width:540px){
+ .below:has(#available:not([hidden])) nav{display:none}
+ .below:has(#available:not([hidden])) #saved{margin-right:auto}
+}
