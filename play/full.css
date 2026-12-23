@@ -42,7 +42,9 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,#302d22 0%,#14
 #outro #grid{white-space:pre-line;margin:12px 0;font-size:25px}
 #outro #status{font-size:15px;color:var(--sun);margin:12px 0 0;overflow-wrap:anywhere}
 #actions{display:grid;gap:12px}
-#arena{flex:1;min-height:340px}
+/* A selection across the embedded panorama paints the site highlight over the entire street. */
+#arena{flex:1;min-height:340px;-webkit-user-select:none;user-select:none}
+#scene::selection,#scene iframe::selection{background:transparent}
 #arena .scene:after{display:none}
 .bar{background:#191815;padding:calc(8px + env(safe-area-inset-top)) var(--pad) 8px;gap:clamp(10px,2.3vw,32px);font-size:18px}
 #clock{margin-left:auto;font-size:22px;font-variant-numeric:tabular-nums;color:var(--sun)}
