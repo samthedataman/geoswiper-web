@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Play GeoSwiper · Five streets</title>
-<meta name="description" content="Look around a real 360° street, find a clue and guess the country. Play five streets for free on your phone or computer.">
+<title>Play GeoSwiper · Daily 10 and live races</title>
+<meta name="description" content="Look around a real 360° street, find a clue and guess the country. Play Daily 10 and race friends on web, iPhone and Android.">
 <meta name="theme-color" content="#141311">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="Play GeoSwiper · Daily 10 and live races">
+<meta property="og:description" content="Can you guess the street? Beat a friend’s score or race live on web, iPhone and Android.">
+<meta property="og:image" content="https://geoswiper.com/play/road.png">
 <link rel="canonical" href="https://geoswiper.com/play/">
 <link rel="manifest" href="/play/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
@@ -14,8 +17,8 @@
 <link rel="preload" href="/play/fonts/NationalPark-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/play/game.css">
-<script src="/assets/pano.js" defer></script>
-<script src="/play/game.js" defer></script>
+<link rel="stylesheet" href="/play/full.css">
+<script src="/play/full.js" type="module"></script>
 </head>
 <body>
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -26,6 +29,8 @@
  <symbol id="move" viewBox="0 0 24 24"><path d="M2 12h20M7 7l-5 5 5 5M17 7l5 5-5 5"/></symbol>
  <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18M14 5l7 7-7 7"/></symbol>
  <symbol id="mobile" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+ <symbol id="loud" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+ <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zM16 9l6 6m-6 0 6-6"/></symbol>
 </svg>
 <header class="top">
  <a href="/" class="wordmark" aria-label="GeoSwiper home"><img src="/icon-192.png" alt="" width="38" height="38"><span>GeoSwiper</span></a>
@@ -34,40 +39,45 @@
  <button id="account"><svg class="i" aria-label="Computer" role="img"><use href="#screen"/></svg><span id="who">Log in</span></button>
  <a class="leave" href="/" aria-label="Exit game"><svg class="i"><use href="#close"/></svg></a>
 </header>
-<main>
- <section class="scene" aria-label="Street view">
-  <div class="pano" id="view"></div>
-  <img id="cover" alt="" hidden>
-  <div class="hud">
-   <div class="progress"><span id="step">Street 1 of 5</span><div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
-   <div class="stats"><span>Score <b id="score">0</b></span><span>Best <b id="best">–</b></span></div>
-  </div>
-  <div id="waiting" role="status"><span id="wait-text">Finding your street…</span><button id="retry" hidden>Try again</button></div>
-  <span id="guide" hidden><svg class="i"><use href="#move"/></svg>Drag to look around</span>
-  <a href="/credits/#photos" target="_blank" rel="noopener" id="credit"></a>
- </section>
- <section class="controls" aria-label="Game controls">
-  <div class="tray">
-   <div class="prompt" aria-live="polite">
-    <p class="eyebrow" id="mode">Five streets</p>
-    <h1 id="question">Which country?</h1>
-    <p id="detail">Look for road signs, cars and buildings.</p>
+<main id="lobby">
+  <section id="dayCard">
+    <div class="eyebrow"><span id="date"></span><span id="streak" hidden></span></div>
+    <h1>Daily <em>10</em></h1>
+    <p id="teaser">Ten streets. The same challenge for everyone.</p>
+    <div class="line"><button class="primary" id="daily">Play Daily 10</button><button id="sendDay" class="ghost">Challenge friends</button></div>
+  </section>
+  <section class="tile">
+    <div class="eyebrow" id="catalog">Solo</div><h2>Explore the world</h2>
+    <div class="line">
+      <label>Deck<select id="deck"><option value="worldwide">Worldwide</option><option value="countries">Countries</option><option value="cities">Cities</option><option value="continents">Continents</option><option value="usStates">US states</option></select></label>
+      <label>Difficulty<select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="extraHard">Extra hard</option></select></label>
+    </div>
+    <div class="line"><button class="primary" id="solo">Play solo</button><button class="ghost" id="casual">Casual · No timer</button></div>
+  </section>
+  <section class="tile versus">
+    <div class="eyebrow">Live · Web + iPhone + Android</div><h2>Versus</h2>
+    <div class="length" role="group" aria-label="Public race length"><button id="single" aria-pressed="true">One game</button><button id="bestOf" aria-pressed="false">Best of 5</button></div>
+    <div class="line"><button class="primary" id="find">Find a player</button><button class="ghost" id="versus">Play friends</button></div>
+  </section>
+  <div class="foot"><a href="/play/offline.html">Five Streets · Practice <span id="available" hidden>offline</span></a><span id="saved" role="status"></span><a href="/support/">Help</a></div>
+</main>
+<main id="arena" hidden>
+ <div class="bar"><button class="leave" id="exit" aria-label="Exit game"><svg class="i"><use href="#close"/></svg></button><strong id="step"></strong><span id="score"></span><span id="opponent"></span><b id="clock"></b><button class="leave" id="sound" aria-label="Mute sound"><svg class="i"><use href="#loud"/></svg></button></div>
+ <div class="scene" id="scene">
+   <div id="shade" role="status"><strong id="message"></strong><button class="ghost" id="retry" hidden>Retry street</button></div>
+ </div>
+ <section class="controls">
+   <div class="tray">
+    <div class="prompt"><p class="eyebrow" id="mode"></p><h1 id="question" aria-live="polite"></h1><p id="detail"></p></div>
+    <div id="choices"><button data-choice="left" disabled><span class="flag"></span><span class="country"></span><kbd>1</kbd></button><button data-choice="right" disabled><span class="flag"></span><span class="country"></span><kbd>2</kbd></button></div>
    </div>
-   <div id="choices">
-    <button data-choice="0" disabled><span class="flag"></span><span class="country"></span><kbd>1</kbd></button>
-    <button data-choice="1" disabled><span class="flag"></span><span class="country"></span><kbd>2</kbd></button>
-   </div>
-   <button id="forward" class="primary" hidden><span>Next street</span><svg class="i"><use href="#next"/></svg></button>
-   <div id="finish" hidden><button id="share">Share</button><button class="primary" id="again">Play again</button></div>
-  </div>
-  <div class="below">
-   <span id="available" hidden>Ready offline</span>
-   <span id="saved" role="status">Practice · No timer</span>
-   <button id="reconnect" hidden>Save again</button>
-   <nav><a href="https://play.google.com/store/apps/details?id=com.geoswipe.app">Google Play</a><a href="https://apps.apple.com/us/app/geoswiper/id6787602895">App Store</a></nav>
-  </div>
  </section>
 </main>
+<section id="outro" hidden>
+ <button class="leave" id="back" aria-label="Return to lobby"><svg class="i"><use href="#close"/></svg></button>
+ <p class="eyebrow" id="tag"></p><h1 id="title"></h1><div id="grid"></div><p id="note" role="status"></p>
+ <div id="actions"></div><p id="status" role="status"></p>
+</section>
 <noscript>Turn on JavaScript to play GeoSwiper.</noscript>
 <dialog id="panel" aria-labelledby="heading">
  <button class="leave" id="dismiss" aria-label="Close"><svg class="i"><use href="#close"/></svg></button>
@@ -85,9 +95,17 @@
   <button id="change"></button>
   <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
  </section>
- <section id="user" hidden><p id="record"></p><p>Five Streets is practice. Your mobile rating and Daily 10 stay unchanged.</p><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="user" hidden><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
  <section id="ranking" hidden><p>Solo rating across GeoSwiper. Five Streets is unranked.</p><div id="rows" aria-live="polite"></div></section>
- <section id="instructions" hidden><p id="how"></p><p>Open the game online once to download the street photos. Sign in and view ranks when you’re online.</p></section>
+ <section id="instructions" hidden><p id="how"></p><p>Daily 10, solo and Versus need a connection. Open once online to download Five Streets for offline practice.</p></section>
+ <section id="people" hidden>
+  <div class="line"><label>Race length<select id="series"><option value="single">One game</option><option value="five">Best of 5</option></select></label><button class="primary" id="host">Create room</button></div>
+  <form class="line" id="join"><input id="code" required placeholder="Room code" aria-label="Room code" maxlength="8" pattern="[a-fA-F0-9]{8}" autocomplete="off"><button class="ghost">Join</button></form>
+  <p>Private races use Worldwide on Easy.</p>
+  <div id="rooms"></div><div id="incoming"></div>
+  <label>Challenge a player<input id="search" type="search" placeholder="Search by name" maxlength="32" autocomplete="off"></label>
+  <div id="peopleError" role="alert"></div><div id="players"></div>
+ </section>
 </dialog>
 </body>
 </html>

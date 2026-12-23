@@ -1,0 +1,568 @@
+import {music,effect} from "./audio.js";
+import * as E from "./engine.mjs";
+import { raceLink, setupVersus } from "./multiplayer.js";
+const $ = id => document.getElementById(id);
+let player=null,installEvent,creating=false,requestId=0,accountReady,profile;
+async function api(path,body) {
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),15000);
+  try {
+    const response=await fetch("/api/browser/"+path,{
+      method:body ? "POST":"GET", credentials:"same-origin",cache:"no-store",redirect:"error",
+      headers:{"X-GeoSwipe-Client":"web","Content-Type":"application/json"},
+      body:JSON.stringify(body), signal:controller.signal
+    });
+    const data=response.status===204?{}:await response.json();
+    if (!response.ok) throw new Error(data.error || "Please try again.", {cause:response.status});
+    return data;
+  } catch (err) {
+    if (Number.isInteger(err.cause)) throw err;
+    throw new Error("Can’t connect right now. Check your connection and try again.");
+  } finally { clearTimeout(deadline); }
+}
+function identity(next) {
+  player=next;
+  $("who").textContent=player ? player.name : "Log in";
+}
+async function refresh() {
+  const id=++requestId;
+  try {
+    const data=await api("me");
+    if (id===requestId) identity(data.player);
+  } catch { /* All five streets remain playable as a guest. */ }
+}
+const panel=$("panel");
+function open(section,title) {
+  for (const s of panel.querySelectorAll("section")) s.hidden=s.id!==section;
+  $("heading").textContent=title;
+  if (!panel.open) panel.showModal();
+  panel.scrollTop=0;
+}
+panel.addEventListener("close",()=>{
+  $("credentials").reset();
+  $("rows").replaceChildren();
+  $("record").textContent="";
+  $("error").textContent="";
+  if (location.hash) history.replaceState(null,"",location.pathname);
+});
+$("dismiss").onclick=()=>panel.close();
+function account(signup=false) {
+  if (player) {
+    $("record").textContent="Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
+    $("logout-error").textContent="";
+    open("user",player.name);
+    $("record").textContent="Logged in · "+$("record").textContent;
+    return;
+  }
+  creating=signup;
+  $("explain").textContent=signup?"Save this player and use this login in the phone apps.":"Use the private username and password you set up in GeoSwiper. Your public player name is different.";
+  $("requirements").hidden=!signup;
+  const form=$("credentials");
+  form.elements.password.autocomplete=signup?"new-password":"current-password";
+  form.elements.password.value="";
+  $("submit").textContent=signup?"Create account":"Log in";
+  $("change").textContent=signup?"Already a player? Log in":"New here? Create an account";
+  $("error").textContent="";
+  open("auth",$("submit").textContent);
+  form.elements.username.focus();
+}
+$("account").onclick=()=>account();
+$("change").onclick=()=>account(!creating);
+$("credentials").onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  if ($("submit").disabled) return;
+  $("submit").disabled=$("change").disabled=true;
+  $("error").textContent=creating?"Creating your account…":"Signing in…";
+  ++requestId;
+  try {
+    await accountReady;
+    const result=await api(creating?"create":"sign-in", Object.fromEntries(new FormData(form)));
+    identity(result.player);
+    await reload();
+    $("saved").textContent="Signed in";
+    panel.close();
+  } catch(err) {
+    $("error").textContent=err.message;
+    if (err.cause===409) await refresh();
+  } finally { $("submit").disabled=$("change").disabled=false; }
+};
+$("logout").onclick=async()=>{
+  $("logout").disabled=true;
+  ++requestId;
+  try {
+    await api("logout",{});
+    identity(null);
+    $("saved").textContent="Signed out · Guest play";
+    panel.close();
+    await reload();
+  } catch(err) { $("logout-error").textContent=err.message; }
+  finally { $("logout").disabled=false; }
+};
+function badge(platform) {
+  if (platform==="android") {
+    const img=new Image();img.src="/play/android-head.png";img.alt="Android";return img;
+  }
+  const icon=document.querySelector("#account svg").cloneNode(true);
+  icon.setAttribute("aria-label",platform==="web"?"Computer":"iPhone");
+  icon.querySelector("use").setAttribute("href",platform==="web"?"#screen":"#mobile");
+  return icon;
+}
+function rankRow(entry) {
+  const row=document.createElement("div");
+  row.className="row"+(entry.isYou?" you":"");
+  const name=document.createElement("span");
+  name.className="person";
+  name.textContent=entry.name+(entry.isYou?" (you)":"");
+  if (entry.platform) name.append(badge(entry.platform));
+  const percent=document.createElement("small");
+  if (entry.percentRight!=null) percent.textContent=entry.percentRight+"%";
+  const score=document.createElement("b");
+  score.textContent=entry.elo;
+  row.append("#"+entry.rank,name,percent,score);
+  if(!entry.isYou){
+    const raceButton=document.createElement("button");
+    raceButton.textContent="Race";raceButton.className="rankRace";
+    raceButton.setAttribute("aria-label","Find "+entry.name+" in Versus");
+    raceButton.onclick=()=>people(entry.name);
+    row.append(raceButton);
+  }
+  return row;
+}
+$("board").onclick=async()=>{
+  open("ranking","World ranks");
+  const rows=$("rows");
+  rows.textContent="Loading ranks…";
+  try {
+    const {entries,you}=await api("ranks");
+    if (!panel.open || $("ranking").hidden) return;
+    if (you && !entries.some(e=>e.isYou)) entries.unshift(you);
+    rows.replaceChildren(...entries.map(rankRow));
+    if (!entries.length) rows.textContent="No scores yet.";
+  } catch(err) { rows.textContent=err.message; }
+};
+
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;});
+window.addEventListener("appinstalled",()=>{$("install").hidden=true;installEvent=null;});
+$("install").hidden=matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+$("install").onclick=async()=>{
+  if (installEvent) {
+    const event=installEvent;installEvent=null;
+    await event.prompt();return;
+  }
+  open("instructions","Install GeoSwiper");
+  $("how").textContent=/iPhone|iPad/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)
+    ?"Open in Safari, tap Share, then choose Add to Home Screen."
+    :/Android/.test(navigator.userAgent)?"From Chrome’s menu, choose Add to Home screen or Install app."
+    :"Choose Install GeoSwiper in your browser’s address bar or menu. In Safari on Mac, choose File → Add to Dock.";
+};
+if ("serviceWorker" in navigator) {
+  const sw=navigator.serviceWorker;
+  const ready=()=>{ $("available").hidden=!sw.controller; };
+  sw.addEventListener("controllerchange",ready);
+  sw.register("/play/sw.js").then(ready).catch(()=>{});
+  ready();
+}
+
+const render=["127.0.0.1","localhost"].includes(location.hostname)?location.origin:"https://geoswipe-app.onrender.com";
+const picks=[...document.querySelectorAll("[data-choice]")];
+const today=()=>E.dailyKey(new Date());
+const challenges=new URLSearchParams(location.hash.slice(1));
+const target=challenges.get("beat");
+const targetDay=challenges.get("day");
+const targetValid=()=>targetDay===today() && /^(10|[0-9])$/.test(target??"");
+const dailyKey=(id,day)=>"gs10:"+id+":"+day;
+function read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
+function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+try{E.loadSceneMemory(read("gs-scenes"));}catch{}
+E.onSceneMemoryChange(()=>store("gs-scenes",E.snapshotSceneMemory()));
+let game=null,frame,sdk=false,serial=0,loading,tick,next,sampler,round,visible=false,accept=false,deadline,scene;
+const text=(id,value)=>{$(id).textContent=value;};
+function show(page){
+  for(const id of ["arena","lobby","outro"]) $(id).hidden=id!==page;
+  document.querySelector(".top").hidden=page!=="lobby";
+  document.documentElement.scrollTop=0;
+}
+function dayCard(){
+  const score=profile?.daily?.score;
+  const draft=read(dailyKey(profile?.id,today()));
+  text("date",new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"}));
+  $("streak").hidden=!profile?.streak;
+  text("streak",profile?.streak+" day streak");
+  text("daily",score!=null?"See result · "+score+"/10":draft?.answers?.length?"Resume Daily 10":"Play Daily 10");
+  text("teaser",score!=null?"You scored "+score+"/10. Can your friends beat it?":targetValid()?
+    "Your friend scored "+target+"/10. Can you beat it?":targetDay && targetDay!==today()?
+    "That day has ended. Try today’s ten streets.":"Ten streets. The same challenge for everyone.");
+}
+async function reload(){
+  const day=today();
+  profile=null;
+  try {profile={...await api("start",{day}),day};text("saved",player?"Signed in · "+player.name:"");}
+  catch(err){text("saved",navigator.onLine?err.message:"Offline · Try Five Streets");}
+  dayCard();
+}
+async function online(){
+  await accountReady;
+  if(!profile||profile.day!==today()) await reload();
+  if(!profile||!navigator.onLine){text("saved","Reconnect or play Five Streets offline.");return false;}
+  return true;
+}
+function action(label,fn,main=false){
+  const b=document.createElement("button");
+  b.textContent=label;b.className=main?"primary":"ghost";b.onclick=fn;
+  $("actions").append(b);
+  return b;
+}
+function card(tag,title,note){
+  clearScene();show("outro");
+  $("actions").replaceChildren();
+  text("grid","");text("tag",tag);text("title",title);text("note",note);text("status","");
+}
+async function share(message,hash){
+  const url=location.origin+"/play/"+hash;
+  const where=$("outro").hidden?"saved":"status";
+  try{
+    if(navigator.share) await navigator.share({text:message,url});
+    else {await navigator.clipboard.writeText(message+"\n"+url);text(where,"Copied · Paste it into your group chat");}
+  }catch(e){if(e.name!=="AbortError") text(where,url);}
+}
+function shareDay(){
+  const day=game?.plan?.dailyDay||profile?.day||today();
+  const score=game?.final??profile?.daily?.score;
+  const record=read(dailyKey(profile?.id,day));
+  const grid=score!=null&&record?.score===score?record.grid:"";
+  const streak=profile?.streak>1?" · "+profile.streak+" day streak":"";
+  const copy=score==null?"Play today’s GeoSwiper Daily 10 with me!":
+    "GeoSwiper Daily 10 · "+day+" · "+score+"/10"+streak+"\n"+(grid?grid+"\n":"")+(score===10?"Can you match my perfect run?":"Can you beat me?");
+  return share(copy,"#daily&day="+day+(score!=null?"&beat="+score:""));
+}
+function goHome(){
+  if(game?.racing && !confirm("Forfeit this race and return to the lobby?")) return;
+  game?.co?.stop(true);
+  game=null;clearScene();show("lobby");dayCard();
+  if(location.hash)history.replaceState(null,"",location.pathname);
+  accountReady=refresh().then(reload);
+}
+$("exit").onclick=$("back").onclick=goHome;
+$("sendDay").onclick=shareDay;
+$("daily").onclick=()=>solo("daily");
+$("solo").onclick=()=>solo("solo");
+$("casual").onclick=()=>solo("casual");
+text("catalog","Solo · "+E.catalog.countries+" countries + US states");
+function clearScene(){
+  music(null);clearTimeout(next);clearInterval(tick);clearTimeout(loading);clearInterval(sampler);
+  serial++;scene=null;visible=accept=sdk=false;frame?.remove();frame=null;
+}
+function post(cmd,extra={}){
+  frame?.contentWindow?.postMessage({cmd,token:serial,...extra},render);
+}
+function controls(enabled){
+  music(enabled?"explore":null);accept=enabled;picks.forEach(b=>b.disabled=!enabled);
+}
+function draw(r,watch=false){
+  round=r;clearTimeout(next);clearInterval(tick);clearInterval(sampler);
+  controls(false);show("arena");text("clock","");$("clock").className="";
+  const g=game, race=!!g.co;
+  const step=r.n??r.roundNumber;
+  text("step",(watch?"Watching · ":"")+step+"/"+(race?g.match.clocks.length:g.daily?10:25));
+  text("mode",watch?"Spectating":race?g.match.series?"Best of 5 · Game "+g.match.series.game:"Versus":g.daily?"Daily 10":g.casual?"Casual":"Solo");
+  text("score",race?"You "+g.points:"Score "+g.state.score);
+  text("opponent",race?g.match.opponent.name+" · "+g.rival:g.daily?"":"♥ "+g.state.lives);
+  if(race && g.match.opponent.platform) $("opponent").append(badge(g.match.opponent.platform));
+  text("question","Which "+({country:"country",city:"city",continent:"continent",usState:"state"}[r.mode]||"place")+"?");
+  text("detail",watch?"Following your rival’s view":"Drag to look around · Tap a street arrow to move");
+  for(const b of picks){
+    const side=b.dataset.choice, name=r[side+"Option"]??r[side];
+    b.className="";
+    b.querySelector(".country").textContent=name;
+    const iso=E.flags[r.mode==="city"?r[side+"Country"]:name];
+    b.querySelector(".flag").textContent=r.mode==="usState"?E.states[name]||"":iso?.length===2?
+      String.fromCodePoint(...[...iso].map(x=>x.charCodeAt(0)+127397)):"";
+  }
+  scene={id:race?r.panoId:E.bundledPanoIds(r.sceneCityKey)?.[r.sceneVariant??0]||"",pin:r.cityCoordinates,watch};
+  load();
+}
+function load(){
+  clearTimeout(loading);
+  music(null);serial++;visible=false;controls(false);
+  $("shade").hidden=false;$("retry").hidden=true;
+  text("message","Finding your street…");
+  if(!frame){
+    frame=document.createElement("iframe");
+    frame.referrerPolicy="strict-origin";frame.title="Street View · Drag to explore";
+    frame.src=render+"/play-street";$("scene").prepend(frame);
+  }
+  if(sdk)post("load",scene);
+  loading=setTimeout(failure,9500);
+}
+function failure(){
+  if(!scene||visible)return;
+  clearTimeout(loading);
+  if(!game.co&&sdk&&scene.id){scene.id="";load();return;}
+  serial++;
+  text("message",game.co?"Street unavailable. Waiting for the server…":"Street unavailable. The clock is paused.");
+  $("retry").hidden=!!game.co;
+}
+$("retry").onclick=()=>{frame.remove();frame=null;sdk=false;load();};
+window.addEventListener("message",event=>{
+  if(!frame||event.source!==frame.contentWindow||event.origin!==render||!scene)return;
+  const m=event.data;
+  if(m?.type==="sdkready"){sdk=true;post("load",scene);return;}
+  if(m?.type==="authfail"){failure();return;}
+  if(m?.type==="key"){key(m.key);return;}
+  if(m?.token!==serial)return;
+  if(m.type==="failed"){failure();return;}
+  if(m.type==="camera"&&game.rivalOut&&visible&&!scene.watch)game.co.camera(round.n,m.camera);
+  if(m.type!=="painted"||visible)return;
+  clearTimeout(loading);visible=true;$("shade").hidden=true;
+  if(scene.watch){if(game.camera)post("follow",{view:game.camera});return;}
+  if(game.co){
+    game.co.ready(round.n);
+    if(game.clock?.n===round.n)raceClock();
+    sampler=setInterval(()=>{if(game.rivalOut&&accept)post("sample");},450);
+  }else{
+    if(!game.daily) E.recordRoundShown(round);
+    controls(true);
+    if(!game.casual)startTimer(round.timerSeconds*1000);
+  }
+});
+function startTimer(ms){
+  clearInterval(tick);deadline=performance.now()+ms;
+  const run=()=>{
+    const left=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+    text("clock",left+"s");$("clock").classList.toggle("late",left<=5);
+    if(left>0&&left<=5&&accept)music("sprint");
+    if(!left){clearInterval(tick);answer(null);}
+  };
+  tick=setInterval(run,125);run();
+}
+function key(k){if(k==="1"||k==="2")answer(k==="1"?"left":"right");}
+document.addEventListener("keydown",e=>{if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!panel.open)key(e.key);});
+picks.forEach(b=>b.onclick=()=>answer(b.dataset.choice));
+function reveal(side,result,location){
+  effect(result);
+  for(const b of picks) b.className=b.dataset.choice===side?"right":b.dataset.choice===game.choice?"wrong":"";
+  text("question",result==="correct"?"Correct!":result==="timeout"?"Time’s up":"It was "+(round[side+"Option"]??round[side]));
+  text("detail",location);
+}
+function record(g,r,side,left){
+  const correct=side===r.correctDirection;
+  const result=correct?"correct":!side?"timeout":"wrong";
+  g.state=E.applyTryEvent(g.state,result);
+  g.answers.push({roundNumber:r.roundNumber,choice:side||"timeout"});
+  g.outcomes.push({roundId:r.id,roundNumber:r.roundNumber,selectedAnswer:side?r[side+"Option"]:null,
+    correct,timedOut:!side,timeRemainingSec:left,eloDelta:0,eloAfter:1000,streakAfter:g.state.streak});
+  return result;
+}
+function answer(side){
+  const g=game;
+  if(!g||!visible||!accept)return;
+  controls(false);clearInterval(tick);
+  const left=g.casual?0:Math.max(0,Math.ceil((deadline-performance.now())/1000));
+  if(!left&&!g.casual)side=null;
+  g.choice=side;
+  if(g.co){g.answered=round.n;g.co.answer(round.n,side);return;}
+  const result=record(g,round,side,left);
+  if(g.daily)store(g.key,{attemptId:g.id,answers:g.answers});
+  reveal(round.correctDirection,result,E.funFact(round)||round.location.label);
+  text("score","Score "+g.state.score);
+  if(!g.daily)text("opponent","♥ "+g.state.lives);
+  next=setTimeout(()=>g.state.endReason?finish(g):draw(g.plan.rounds[g.state.current-1]),1250);
+}
+async function solo(kind){
+  if(!(await online())||game)return;
+  const daily=kind==="daily";
+  const plan=daily?E.dailyPlan(new Date()):E.createGameSession(new Date(),$("deck").value,undefined,{level:$("level").value});
+  const g=game={daily,kind,plan,casual:kind==="casual",owner:profile.id,id:crypto.randomUUID(),
+    state:E.createTryState(0,daily?10:undefined),answers:[],outcomes:[]};
+  if(daily){
+    g.key=dailyKey(g.owner,plan.dailyDay);
+    const draft=read(g.key);
+    if(profile.daily){g.final=profile.daily.score;return dailyResult(g,profile.daily);}
+    if(draft?.answers?.length && draft.answers.length<=10 && draft.answers.every(a=>["left","right","timeout"].includes(a.choice))){
+      g.id=draft.attemptId;
+      draft.answers.forEach((a,i)=>record(g,plan.rounds[i],a.choice==="timeout"?null:a.choice,0));
+    }
+  }
+  if(g.state.endReason)return finish(g);
+  draw(g.plan.rounds[g.state.current-1]);
+}
+function soloBody(g){
+  const {format,deckVersion,category,startedAtIso,packId,seed,rounds}=g.plan;
+  const {score,misses,timeouts,endReason}=g.state;
+  return {playerId:g.owner,format,deckVersion,category,mode:"solo",startedAtIso,completedAtIso:new Date().toISOString(),
+    endReason,bestBefore:null,panoObjects:1,sittingId:g.id,resumed:false,
+    session:{packId,seed,rounds:rounds.slice(0,g.outcomes.length).map(
+      ({id,roundNumber,mode,difficulty,modifier,leftOption,rightOption,correctAnswer,mediaCountry})=>
+      ({id,roundNumber,mode,difficulty,modifier,leftOption,rightOption,correctAnswer,mediaCountry}))},
+    warmup:[],outcomes:g.outcomes,summary:{score,misses,timeouts,playedRounds:g.outcomes.length}};
+}
+function dailyResult(g,data){
+  const score=g.final=data.score;
+  const comparison=targetValid()?(score>+target?"You beat your friend! ":score===+target?"It’s a tie! ":"Your friend won this one. "):"";
+  const percentile=data.distribution?.percentile;
+  const standing=percentile!=null?" · "+"Percentile "+percentile:"";
+  const audience=data.players>1?"World average "+Number(data.average).toFixed(1)+" across "+data.players+" players"+standing+".":"Come back tomorrow for ten new streets.";
+  card("Daily 10 · "+g.plan.dailyDay,score+" / 10",comparison+(profile.streak?profile.streak+" day streak. ":"")+audience);
+  const saved=read(g.key);
+  if(saved?.score===score) text("grid",saved.grid||"");
+  action("Share my result",shareDay,true);
+  action("Start a private race",()=>{game=null;race({invite:{host:true,code:newCode()}});});
+  action("Back to play",goHome);
+}
+async function finish(g){
+  const local=g.casual||g.plan.category==="usStates"&&!g.daily;
+  card(g.daily?"Daily 10":g.casual?"Casual":"Solo",g.state.score+" / "+g.outcomes.length,local?"Practice complete · Unranked":"Saving your result…");
+  if(!local){
+    g.body??=g.daily?{playerId:g.owner,day:g.plan.dailyDay,attemptId:g.id,cards:10,answers:g.answers,endReason:"cap"}:soloBody(g);
+    try{
+      const data=await api(g.daily?"daily":"solo",g.body);
+      if(g!==game)return;
+      if(g.daily){
+        const cells=g.outcomes.map(o=>o.correct?"🟩":"⬛");
+        const grid=cells.slice(0,5).join("")+"\n"+cells.slice(5).join("");
+        if(data.score===g.state.score)store(g.key,{score:data.score,grid});
+        if(!profile.daily)profile.streak=(profile.streak??0)+1;
+        profile.daily=data;
+        if(data.score===10)effect("newbest");
+        return dailyResult(g,data);
+      }
+      text("note",g.plan.deckVersion.endsWith("-easy")?"Easy · Unranked":"Solo rating "+data.rating+" · "+(data.delta>0?"+":"")+data.delta+" this game");
+    }catch(e){
+      if(g!==game)return;
+      text("note",e.message);action("Retry save",()=>finish(g),true);action("Back to play",goHome);return;
+    }
+  }
+  action("Play again",()=>{game=null;solo(g.kind);},true);
+  action("Share score",()=>share("I got "+g.state.score+" of "+g.outcomes.length+" streets on GeoSwiper. Your turn!",""));
+  action("Back to play",goHome);
+}
+
+const newCode=()=>crypto.randomUUID().slice(0,8).toUpperCase();
+function raceClock(){
+  if(!visible||scene.watch||game.answered===round.n)return;
+  controls(true);startTimer(game.clock.end-performance.now());
+}
+async function race(options={}){
+  if(!await online()||game)return;
+  panel.close();
+  const {invite,series=false,category="worldwide",level="medium"}=options;
+  const co=E.createRaceCoordinator(raceLink(api,render,profile.id));
+  const g=game={co,options,points:0,rival:0};
+  card(series?"Best of 5":"Versus",invite?invite.code:"Finding a player…",
+    invite?.host?"Waiting for a friend. Share this link or give them the code to enter in Versus.":
+    invite?"Joining your friend…":category+" · "+level+" · Web, iPhone and Android");
+  if(invite?.host)action("Share room link",()=>share("Race me in GeoSwiper! Enter "+invite.code+" in Versus or join here.","#room="+invite.code+(series?"&series=5":"")),true);
+  action("Cancel",goHome);
+  co.onUpdate=u=>{if(g===game)raceUpdate(g,u);};
+  co.search(invite?"worldwide":category,invite?"easy":level,false,invite,{on:true,bestOf5:series});
+}
+function raceUpdate(g,u){
+  const co=g.co;
+  switch(u.type){
+    case "offer":co.confirm(u.offer.offerId);break;
+    case "offerClosed":case "rivalLeftBeforeStart":
+      g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");action("Cancel",goHome);break;
+    case "matched":
+      Object.assign(g,{match:u.match,racing:true,rivalOut:false,points:0,rival:0,clock:null,answered:null});
+      card("Versus","You vs "+u.match.opponent.name,"Get ready · The race starts automatically.");break;
+    case "card":g.clock=null;g.choice=null;draw(u.card);break;
+    case "clock":
+      g.clock={n:u.n,end:performance.now()+u.leftMs};
+      if(round?.n===u.n&&scene)raceClock();
+      break;
+    case "verdict":{
+      const v=u.verdict;
+      controls(false);clearInterval(tick);
+      if(v.n!==round?.n)break;
+      g.answered=v.n;
+      g.points+=v.points??(v.result==="correct"?1:0);
+      text("score","You "+g.points);reveal(v.answer,v.result,v.place.label);
+      if(v.out)text("mode","Your run is over");
+      break;
+    }
+    case "rival":
+      g.rivalOut=u.update.out;g.rival=u.update.score??g.rival;
+      text("opponent",g.match.opponent.name+" · "+g.rival);
+      if(g.match.opponent.platform)$("opponent").append(badge(g.match.opponent.platform));
+      break;
+    case "spectate":
+      g.camera=u.camera;
+      if(!scene?.watch||round?.n!==u.card.n)draw(u.card,true);
+      else if(visible&&u.camera)post("follow",{view:u.camera});
+      break;
+    case "connection":case "rivalConnection":
+      text($("arena").hidden?"status":"detail",u.connected?"Connected":u.type==="connection"?"Reconnecting…":"Opponent reconnecting…");break;
+    case "noRace":case "seriesLost":case "ended":{
+      g.racing=false;
+      const result=u.ending?.result;
+      if(result){
+        const rating=result.rating;
+        if(result.result==="won"&&!g.match.series)effect("newbest");
+        card("Versus · "+g.match.opponent.name,({won:"You won!",lost:"Close one!",tie:"It’s a tie"})[result.result],
+          result.you.score+" – "+result.rival.score+(rating?" · Rating "+rating.after+" ("+(rating.delta>=0?"+":"")+rating.delta+")":" · Unranked"));
+        if(g.match.series)break;
+        action("Share result",()=>share("GeoSwiper Versus · "+result.you.score+" – "+result.rival.score+". Can you beat me?",""));
+      }else{
+        const reason=u.reason?.kind??u.ending?.reason;
+        card("Versus","Race unavailable",({noPlayer:"Nobody joined this time.",tooMany:"You’ve reached the race limit. Try later.",
+          paused:"Racing is paused. Try again shortly.",imagery:"A street didn’t load. This game doesn’t count.",
+          stillRacing:"You’re already racing on another device.",seriesOff:"Best of 5 is unavailable. Try a single game."})[reason]||"The race couldn’t continue. Try again in a moment.");
+      }
+      action("Play again",()=>{co.stop();game=null;race(g.options.invite?{invite:{host:true,code:newCode()},series:g.options.series}:g.options);},true);
+      action("Back to play",goHome);break;
+    }
+    case "series":{
+      const s=u.series,done=s.status==="over";
+      g.racing=!done;
+      if(done&&s.result==="won"&&g.celebrated!==s.id){effect("serieswin");g.celebrated=s.id;}
+      card("Best of 5 · "+g.match.opponent.name,done?({won:"Series won!",lost:"Series lost",tie:"Series tied",cancelled:"Series ended"})[s.result]:"Game "+s.game+" up next",
+        "Games won · "+s.you+" – "+s.rival);
+      const b=action(done?"Rematch":"Ready for next game",()=>{b.disabled=true;b.textContent="Waiting for your opponent…";done?co.rematch():co.nextGame();},true);
+      if(done)action("Back to play",goHome);break;
+    }
+  }
+}
+const people=setupVersus({$,api,badge,online,open,me:()=>profile.id,race,newCode});
+let bestOfFive=false;
+for(const id of ["single","bestOf"])$(id).onclick=()=>{
+  bestOfFive=id==="bestOf";
+  $("single").setAttribute("aria-pressed",String(!bestOfFive));
+  $("bestOf").setAttribute("aria-pressed",String(bestOfFive));
+  $("series").value=bestOfFive?"five":"single";
+};
+$("find").onclick=async()=>{
+  if(!await online()||game)return;
+  $("find").disabled=true;
+  const series=bestOfFive;
+  try{
+    // Join a waiting public player when possible. Private codes never appear here.
+    const rooms=await api("rooms");
+    const first=(series?rooms.seriesRooms:rooms.rooms)[0];
+    if(!game&&!panel.open)await race({...first,series});
+  }catch(err){text("saved",err.message);}
+  finally{$("find").disabled=false;}
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)return;
+  if(game?.co)game.co.probe();
+  else if(!game&&!panel.open&&profile?.day!==today())accountReady=refresh().then(reload);
+});
+window.addEventListener("online",()=>{if(!game)accountReady=refresh().then(reload);});
+window.addEventListener("pageshow",e=>{if(e.persisted&&!game)accountReady=refresh().then(reload);});
+accountReady=refresh().then(reload);
+dayCard();
+if(location.hash==="#login")accountReady.then(()=>account());
+if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
+  const code=challenges.get("room");
+  accountReady.then(()=>{
+    card("Private race",code,"Your friend invited you to play Worldwide on Easy.");
+    action("Join race",()=>race({invite:{host:false,code},series:challenges.get("series")==="5"}),true);
+    action("Back to play",goHome);
+  });
+}
+// Installed PWAs can receive an invite in an already-open window. A new
+// fragment never interrupts an active game.
+window.addEventListener("hashchange",()=>{
+  if(!game && /^#(room=|daily(?:&|$)|login$)/.test(location.hash))location.reload();
+});

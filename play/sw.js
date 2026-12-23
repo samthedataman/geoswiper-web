@@ -1,8 +1,8 @@
 // Scope is /play/ only. Account requests, results and ranks are network-only.
-const prefix="geoswiper-five-", cacheName=prefix+"2";
+const prefix="geoswiper-five-", cacheName=prefix+"3";
 const streets=["rouen","tokyo","simons-town","quebec-city","carquin","gaithersburg"];
 const offline=[
-  "/play/","/play/game.css","/play/game.js","/play/manifest.webmanifest",
+  "/play/","/play/full.css","/play/audio.js","/play/full.js","/play/multiplayer.js","/play/engine.mjs","/play/road.png","/play/offline.html","/play/game.css","/play/game.js","/play/manifest.webmanifest",
   "/play/fonts/NationalPark-ExtraBold.ttf","/play/fonts/NationalPark-Medium.ttf",
   "/icon-192.png","/icon-512.png","/apple-touch-icon.png","/play/android-head.png",
   "/assets/site.css","/assets/pano.js",
@@ -31,6 +31,7 @@ async function preload() {
   const queue=offline.slice();
   const worker=async()=>{while(queue.length) await download(cache,queue.shift());};
   await Promise.all(Array.from({length:4},worker));
+  await self.skipWaiting();
 }
 self.addEventListener("install",event=>event.waitUntil(preload()));
 self.addEventListener("activate",event=>{
