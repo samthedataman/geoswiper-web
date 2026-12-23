@@ -1,11 +1,11 @@
 // Scope is /play/ only. Account requests, results and ranks are network-only.
-const prefix="geoswiper-five-", cacheName=prefix+"6";
+const prefix="geoswiper-five-", cacheName=prefix+"7";
 const streets=["rouen","tokyo","simons-town","quebec-city","carquin","gaithersburg"];
 const offline=[
   "/play/","/play/full.css","/play/audio.js","/play/full.js","/play/multiplayer.js","/play/engine.mjs","/play/road.png","/play/offline.html","/play/game.css","/play/game.js","/play/manifest.webmanifest",
   "/play/fonts/NationalPark-ExtraBold.ttf","/play/fonts/NationalPark-Medium.ttf",
   "/icon-192.png","/icon-512.png","/apple-touch-icon.png","/play/android-head.png",
-  "/assets/site.css","/assets/pano.js",
+  "/assets/site.css","/assets/pano.js","/assets/android-offer.js","/assets/android-offer.css",
   ...streets.flatMap(id=>["still","wide","2048"].map(size=>"/assets/panos/"+id+"-"+size+".webp"))
 ];
 

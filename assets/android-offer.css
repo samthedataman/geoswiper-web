@@ -1,0 +1,39 @@
+/* The banner occupies its own row above the game, clear of the timer and the street. */
+:root{--android-height:76px}
+.android-offer{background:#262521;color:#fff9ec;grid-column:1/-1;font-family:var(--sans);box-shadow:inset 0 -1px #ffffff14}
+.android-offer-inner{height:var(--android-height);max-width:1280px;margin-inline:auto;display:flex;gap:12px;align-items:center;padding-inline:max(16px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+.android-offer img{flex:none;width:48px;height:48px;border-radius:23%}
+.android-copy{flex:1;min-width:0;line-height:1.25}
+.android-copy strong,.android-copy span{display:block}
+.android-copy strong{font-size:19px;font-weight:800;letter-spacing:-.03em}
+.android-copy span{font-size:14px;margin-top:2px;color:#d9d7cc}
+.android-get,.android-close{display:inline-flex;align-items:center;justify-content:center;flex:none;font-family:inherit;text-decoration:none;touch-action:manipulation}
+.android-get{font-weight:800;background:#a9edc7;color:#0b3521;padding:0 18px;min-height:42px;border-radius:24px;font-size:16px;white-space:nowrap}
+.android-get:hover,.android-get:active{background:#82dbab}
+.android-close{width:44px;height:44px;border-radius:50%;padding:0;border:0;background:transparent;cursor:pointer;margin-left:-8px;color:#e4dfd4}
+.android-close:hover,.android-close:active{background:#ffffff12}
+#lobby>.android-offer{border-radius:18px;box-shadow:inset 0 0 0 1px #ffffff20}
+@media(max-width:399px){
+ .android-offer-inner{gap:9px;padding-inline:12px 3px}
+ .android-offer img{width:42px;height:42px}
+ .android-copy strong{font-size:17px}
+ .android-copy span{font-size:13px}
+ .android-get{padding-inline:13px;font-size:15px}
+}
+@media(max-width:350px){
+ #lobby .android-offer img{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .android-offer{display:none}
+}
+@media(min-height:521px),(orientation:portrait){
+ .stage:has(.android-offer:not([hidden])) .band{top:calc(var(--top) + var(--android-height))}
+ .site-header:has(.android-offer:not([hidden])) .store{display:none}
+ .site-header:has(.android-offer:not([hidden])) .web-link .long{display:inline}
+}
+@media(max-width:580px) and (orientation:portrait){
+ .stage:has(.android-offer:not([hidden])) .brand{display:none}
+ .stage:has(.android-offer:not([hidden])) .nav-links{display:flex;margin-right:auto}
+ .stage:has(.android-offer:not([hidden])) .nav-links a{padding-inline:0 6px}
+ .site-header:has(.android-offer:not([hidden])) .bar{gap:10px}
+}

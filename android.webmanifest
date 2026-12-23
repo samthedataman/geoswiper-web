@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "GeoSwiper",
+  "short_name": "GeoSwiper",
+  "description": "Take on the Daily 10, explore the world and race players on iPhone, Android and web.",
+  "display": "standalone",
+  "theme_color": "#141311",
+  "background_color": "#141311",
+  "categories": [
+    "games",
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "prefer_related_applications": true,
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.geoswipe.app",
+      "url": "https://play.google.com/store/apps/details?id=com.geoswipe.app"
+    }
+  ]
+}
