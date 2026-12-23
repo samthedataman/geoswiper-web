@@ -37,7 +37,6 @@
   var calm = w.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var tall = w.matchMedia('(max-aspect-ratio: 1/1)');
   var compact = w.matchMedia('(max-width: 899px), (max-height: 520px) and (orientation: landscape)');
-  var RED = '██████, ██████';
 
   /* ── Places ──────────────────────────────────────────────────────────────
      Live: the coordinates of a street we chose, its ground height (metres above sea level)
@@ -93,7 +92,7 @@
   var tier = 'photo', why = '', layer = 'photo', lean = false, flights = 0;
   var state = 'static', world = null, job = 0, started = false, opened = false, skipAsked = false;
   var index = 0, round = 0, rounds = 0, score = 0, misses = 0, best = null, newBest = false, skipped = 0;
-  var seen = {}, hist = [], revealed = false, spot = null, altText = 'ACQUIRING', slateJob = 0, viaKey = false;
+  var seen = {}, hist = [], revealed = false, spot = null, altText = 'ACQUIRING', viaKey = false;
   var clockOn = !calm, clock = null, ratio = 1, looked = false, walked = false, booted = performance.now();
 
   var T = w.__try = { objects: { map3d: 0, panorama: 0 }, notes: [] };
@@ -164,33 +163,17 @@
     }
   }
 
-  /* The slate: one line of mono type. Redacted until the visitor answers; it carries the camera's
-     height on the way down. The bars are our own letters, wrapped so they sit closed up. */
-  function paintSlate(txt) {
-    slateText.innerHTML = txt.replace(/[&<>]/g, '').replace(/█+/g, '<i class="red">$&</i>');
-  }
-  function slateNow() {
-    var short = compact.matches, p = P();
-    if (layer === 'photo') return revealed ? (short ? p.name : p.where).toUpperCase() : RED + ' · 360° PHOTO';
-    if (revealed) return p.name.toUpperCase();
-    return RED + ' · ' + altText;
-  }
-  function slate() { slateJob++; paintSlate(slateNow()); }
-  function unredact() {
-    var from = slateText.textContent, to, n, i = 0, mine;
-    revealed = true;
-    to = slateNow();
-    slateSr.textContent = P().name + '.';
-    mine = ++slateJob;
-    if (calm) return paintSlate(to);
-    n = Math.max(from.length, to.length);
-    (function step() {
-      if (mine !== slateJob) return;
-      i += 2;
-      if (i >= n) return paintSlate(to);
-      paintSlate(to.slice(0, i) + from.slice(i));
-      setTimeout(step, 26);
-    })();
+  /* City choices share a country code. Keep the location private until the verdict. */
+  function slate() {
+    var p = P();
+    if (revealed) {
+      slateText.textContent = (layer === 'photo' && !compact.matches ? p.where : p.name).toUpperCase();
+      slateSr.textContent = p.name + '.';
+      return;
+    }
+    var prompt = p.a[0] === p.b[0] ? 'Guess the city' : 'Guess the country';
+    slateText.textContent = prompt.toUpperCase() + ' · ' + (layer === 'photo' ? '360° PHOTO' : altText);
+    slateSr.textContent = prompt + '.';
   }
   function altitude(m, left) { /* metres above the landing point; how much of the fall is left, 1 to 0 */
     var km = m / 1000, n;
@@ -351,7 +334,6 @@
   function go(how) {
     var p = P(), mine = ++job, a = d.activeElement;
     revealed = false; spot = null; altText = started ? 'ALT --' : 'ACQUIRING';
-    slateSr.textContent = 'Location hidden until you answer.';
     hair.style.setProperty('--f', '0');
     stage.removeAttribute('data-clock');
     slate();
@@ -419,7 +401,8 @@
     hist.push({ index: index, right: right });
     paintScore();
     words(right ? 'Correct.' : (late ? 'Out of time. It was ' : 'It was ') + p.was + '.', right || misses > 1 ? '' : 'One miss left.');
-    unredact();
+    revealed = true;
+    slate();
     announce((right ? 'Correct. ' : late ? 'Out of time. It was ' : 'Miss. It was ') + p.name + '. ' + (right ? 'Score ' + score + '.' : misses === 1 ? 'One miss left.' : ''));
     if (world.prepare && misses < 2) world.prepare((layer === 'google' ? LIVE : PHOTO)[(index + 1) % N]);
     world.reveal(p, right).then(function () { if (mine === job && state === 'verdict') after(inStage); });
