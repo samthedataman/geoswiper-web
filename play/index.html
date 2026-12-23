@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Play GeoSwiper · Five streets</title>
+<meta name="description" content="Look around a real 360° street, find a clue and guess the country. Play five streets for free on your phone or computer.">
+<meta name="theme-color" content="#141311">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://geoswiper.com/play/">
+<link rel="manifest" href="/play/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/play/fonts/NationalPark-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/play/game.css">
+<script src="/assets/pano.js" defer></script>
+<script src="/play/game.js" defer></script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+ <symbol id="ranks" viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 15v5m-5 1h10"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+ <symbol id="move" viewBox="0 0 24 24"><path d="M2 12h20M7 7l-5 5 5 5M17 7l5 5-5 5"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18M14 5l7 7-7 7"/></symbol>
+ <symbol id="mobile" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+</svg>
+<header class="top">
+ <a href="/" class="wordmark" aria-label="GeoSwiper home"><img src="/icon-192.png" alt="" width="38" height="38"><span>GeoSwiper</span></a>
+ <button id="install" aria-label="Install GeoSwiper"><svg class="i"><use href="#down"/></svg><span>Install</span></button>
+ <button id="board" aria-label="World ranks"><svg class="i"><use href="#ranks"/></svg><span>Ranks</span></button>
+ <button id="account"><svg class="i" aria-label="Computer" role="img"><use href="#screen"/></svg><span id="who">Log in</span></button>
+ <a class="leave" href="/" aria-label="Exit game"><svg class="i"><use href="#close"/></svg></a>
+</header>
+<main>
+ <section class="scene" aria-label="Street view">
+  <div class="pano" id="view"></div>
+  <img id="cover" alt="" hidden>
+  <div class="hud">
+   <div class="progress"><span id="step">Street 1 of 5</span><div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+   <div class="stats"><span>Score <b id="score">0</b></span><span>Best <b id="best">–</b></span></div>
+  </div>
+  <div id="waiting" role="status"><span id="wait-text">Finding your street…</span><button id="retry" hidden>Try again</button></div>
+  <span id="guide" hidden><svg class="i"><use href="#move"/></svg>Drag to look around</span>
+  <a href="/credits/#photos" target="_blank" rel="noopener" id="credit"></a>
+ </section>
+ <section class="controls" aria-label="Game controls">
+  <div class="tray">
+   <div class="prompt" aria-live="polite">
+    <p class="eyebrow" id="mode">Five streets</p>
+    <h1 id="question">Which country?</h1>
+    <p id="detail">Look for road signs, cars and buildings.</p>
+   </div>
+   <div id="choices">
+    <button data-choice="0" disabled><span class="flag"></span><span class="country"></span><kbd>1</kbd></button>
+    <button data-choice="1" disabled><span class="flag"></span><span class="country"></span><kbd>2</kbd></button>
+   </div>
+   <button id="forward" class="primary" hidden><span>Next street</span><svg class="i"><use href="#next"/></svg></button>
+   <div id="finish" hidden><button id="share">Share</button><button class="primary" id="again">Play again</button></div>
+  </div>
+  <div class="below">
+   <span id="saved" role="status">Practice · No timer</span>
+   <button id="reconnect" hidden>Save again</button>
+   <nav><a href="https://play.google.com/store/apps/details?id=com.geoswipe.app">Google Play</a><a href="https://apps.apple.com/us/app/geoswiper/id6787602895">App Store</a></nav>
+  </div>
+ </section>
+</main>
+<noscript>Turn on JavaScript to play GeoSwiper.</noscript>
+<dialog id="panel" aria-labelledby="heading">
+ <button class="leave" id="dismiss" aria-label="Close"><svg class="i"><use href="#close"/></svg></button>
+ <p class="eyebrow"><svg class="i"><use href="#screen"/></svg> GeoSwiper Web</p>
+ <h2 id="heading">Log in</h2>
+ <section id="auth" hidden>
+  <p id="explain"></p>
+  <form id="credentials" method="dialog">
+   <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" minlength="3" pattern="[a-zA-Z0-9_]{3,32}" title="3–32 letters, numbers or underscores"></label>
+   <label>Password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="current-password"></label>
+   <p id="requirements" hidden>Use 3–32 letters, numbers or underscores for your private username. Your password needs at least 15 characters.</p>
+   <p id="error" role="alert"></p>
+   <button class="primary" id="submit">Log in</button>
+  </form>
+  <button id="change"></button>
+  <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
+ </section>
+ <section id="user" hidden><p id="record"></p><p>Five Streets is practice. Your mobile rating and Daily 10 stay unchanged.</p><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="ranking" hidden><p>Solo rating across GeoSwiper. Five Streets is unranked.</p><div id="rows" aria-live="polite"></div></section>
+ <section id="instructions" hidden><p id="how"></p><p>Open the game online once to download the street photos. Sign in and view ranks when you’re online.</p></section>
+</dialog>
+</body>
+</html>

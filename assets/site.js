@@ -69,3 +69,14 @@ var APP_STORE_URL = 'https://apps.apple.com/us/app/geoswiper/id6787602895';
     if (line) line.textContent = 'Download on the';
   });
 })();
+
+/* Keep the account entry current after returning from a browser game. */
+window.addEventListener('pageshow', function () {
+  var link = document.querySelector('.web-login');
+  if (!link || !window.fetch) return;
+  link.textContent = 'Log in';
+  fetch('/api/browser/me', { cache: 'no-store', headers: { 'X-GeoSwipe-Client': 'web' } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) { if (data && data.player) link.textContent = 'Profile'; })
+    .catch(function () {});
+});
