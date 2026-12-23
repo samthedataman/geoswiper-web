@@ -49,3 +49,29 @@ test("the shared server awards 10 for all ten generated Daily answers across 60 
     assert.equal(dailyResult(plan.dailyDay,data,+date).score,10);
   }
 });
+
+test("a refused upgrade retries once with a fresh pass, cancellation stops the retry",async t=>{
+  const {raceLink}=await import("../play/multiplayer.js");
+  const previous=globalThis.WebSocket;
+  t.after(()=>{globalThis.WebSocket=previous;});
+  const opened=[];
+  globalThis.WebSocket=class {
+    constructor(url,protocols){opened.push(protocols[1]);queueMicrotask(()=>this.onerror());}
+    close(){}
+  };
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let count=0;
+  const link=raceLink(async()=>({pass:String(++count)}),"https://example.test","guest");
+  const events=[];
+  link.onSignal=s=>events.push(s.kind);
+  await link.connect();
+  await wait(520);
+  assert.deepEqual(opened,["pass.1","pass.2"]);
+  assert.deepEqual(events,["disconnected"]);
+  await link.connect();
+  await wait(5);
+  link.close();
+  await wait(470);
+  assert.deepEqual(opened,["pass.1","pass.2","pass.3"]);
+  assert.deepEqual(events,["disconnected"]);
+});

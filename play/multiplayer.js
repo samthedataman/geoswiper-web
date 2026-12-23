@@ -6,7 +6,7 @@ export function raceLink(api,origin,playerId){
   let socket,epoch=0,ready=false,timer;
   const link={
     onSignal:null,
-    async connect(){
+    async connect(retry=true){
       if(ready&&socket?.readyState===1)return link.onSignal?.({kind:"connected"});
       if(timer&&!ready)return;
       link.close();
@@ -29,7 +29,20 @@ export function raceLink(api,origin,playerId){
             link.onSignal?.({kind:"connected"});
           }else if(ready)link.onSignal?.({kind:"event",event});
         };
-        socket.onerror=socket.onclose=lost;
+        socket.onerror=socket.onclose=()=>{
+          if(epoch!==mine)return;
+          // A rolling server change can invalidate a pass before hello.
+          // No join has been sent yet. Retry only this initial upgrade.
+          if(!ready&&retry){
+            link.close();
+            const waiting=epoch;
+            timer=setTimeout(()=>{
+              if(epoch!==waiting)return;
+              timer=null;
+              link.connect(false);
+            },400);
+          }else lost();
+        };
       }catch{lost();}
     },
     send(command){
