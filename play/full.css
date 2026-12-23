@@ -102,3 +102,12 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,#302d22 0%,#14
  #lobby #streak{font-size:11px}
  #dayCard .eyebrow{flex-wrap:wrap}
 }
+.login-options{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px}
+.login-options button,#copyCode{min-height:44px;font-size:15px;color:var(--sun);text-align:left}
+#auth #change{padding:8px 0}
+#auth #lostCode{font-size:15px;margin:10px 0 16px}
+#lostCode a{text-decoration:underline;color:var(--sun)}
+#auth #error:empty,#copyStatus:empty{display:none}
+#backupCode{display:block;background:#141411;color:#a9edc7;padding:16px;border-radius:12px;font:700 18px/1.55 ui-monospace,monospace;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;letter-spacing:1px}
+#copyCode{margin-bottom:8px}
+#logout{min-height:44px}

@@ -89,16 +89,31 @@
  <section id="auth" hidden>
   <p id="explain"></p>
   <form id="credentials" method="dialog">
-   <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" minlength="3" pattern="[a-zA-Z0-9_]{3,32}" title="3–32 letters, numbers or underscores"></label>
-   <label>Password<input type="password" name="password" required minlength="15" maxlength="256" autocomplete="current-password"></label>
+   <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="33" minlength="3" pattern="@?[a-zA-Z0-9_]{3,32}" title="3–32 letters, numbers or underscores"></label>
+   <label id="oldLine"><span id="passwordLabel">Password</span><input type="password" name="password" required minlength="15" maxlength="256" autocomplete="current-password"></label>
+   <label hidden>Recovery code<input name="code" disabled required type="password" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Your saved one-time code"></label>
+   <label hidden>New password<input name="newPassword" disabled required type="password" minlength="15" maxlength="256" autocomplete="new-password"></label>
+   <label hidden>Confirm password<input name="confirm" disabled required type="password" minlength="15" maxlength="256" autocomplete="new-password"></label>
    <p id="requirements" hidden>Use 3–32 letters, numbers or underscores for your private username. Your password needs at least 15 characters.</p>
    <p id="error" role="alert"></p>
    <button class="primary" id="submit">Log in</button>
   </form>
-  <button id="change"></button>
+  <div class="login-options">
+   <button id="forgot">Forgot password?</button>
+   <button id="change"></button>
+  </div>
+  <p hidden id="lostCode">No code? Check Apple Passwords or Google Password Manager for GeoSwiper. <a href="/support/#login" target="_blank" rel="noopener">Get help</a></p>
   <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
  </section>
- <section id="user" hidden><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="user" hidden><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><div class="login-options"><button id="managePassword">Change password</button><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="backup" hidden>
+  <p id="backupStatus"></p>
+  <p>Save this one-time code in your password manager. It can reset your password. Keep it private.</p>
+  <code id="backupCode"></code>
+  <button id="copyCode">Copy code</button>
+  <p id="copyStatus" role="status"></p>
+  <button class="primary" id="finishCode">Done</button>
+ </section>
  <section id="ranking" hidden><p>Solo rating across GeoSwiper. Five Streets is unranked.</p><div id="rows" aria-live="polite"></div></section>
  <section id="instructions" hidden><p id="how"></p><p>Daily 10, solo and Versus need a connection. Open once online to download Five Streets for offline practice.</p></section>
  <section id="people" hidden>

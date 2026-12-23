@@ -2,7 +2,7 @@ import {music,effect} from "./audio.js";
 import * as E from "./engine.mjs";
 import { raceLink, setupVersus } from "./multiplayer.js";
 const $ = id => document.getElementById(id);
-let player=null,installEvent,creating=false,requestId=0,accountReady,profile;
+let player=null,installEvent,accountMode="sign-in",requestId=0,accountReady,profile;
 async function api(path,body) {
   const controller=new AbortController();
   const deadline=setTimeout(()=>controller.abort(),15000);
@@ -40,52 +40,103 @@ function open(section,title) {
 }
 panel.addEventListener("close",()=>{
   $("credentials").reset();
+  $("backupCode").textContent="";
+  $("copyStatus").textContent="";
   $("rows").replaceChildren();
   $("record").textContent="";
   $("error").textContent="";
   if (location.hash) history.replaceState(null,"",location.pathname);
 });
 $("dismiss").onclick=()=>panel.close();
-function account(signup=false) {
-  if (player) {
-    $("record").textContent="Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
+const modes={
+  "sign-in":["Log in","Use your private GeoSwiper username from Profile. Your public name can be different.","Log in"],
+  "create":["Save your player","Use one login on your phone and computer. Already playing on a phone? Save that guest in Profile first.","Create account"],
+  "change-password":["Change password","Enter your private login and current password. You’ll sign in again on all devices.","Change password"],
+  "reset-password":["Reset password","Enter your private login and the recovery code you saved. This signs you out on all devices.","Reset password"],
+  "recovery-code":["Get a recovery code","Confirm your password. A new code replaces any earlier one.","Generate code"]
+};
+const form=$("credentials");
+function account(mode="sign-in") {
+  if (player && mode==="sign-in") {
+    $("record").textContent="Logged in · Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
     $("logout-error").textContent="";
     open("user",player.name);
-    $("record").textContent="Logged in · "+$("record").textContent;
     return;
   }
-  creating=signup;
-  $("explain").textContent=signup?"Save this player and use this login in the phone apps.":"Use the private username and password you set up in GeoSwiper. Your public player name is different.";
-  $("requirements").hidden=!signup;
-  const form=$("credentials");
+  accountMode=mode;
+  const signup=mode==="create",reset=mode==="reset-password",password=mode==="change-password",login=mode==="sign-in";
+  const [title,copy,submit]=modes[mode];
+  $("explain").textContent=copy;
+  $("requirements").hidden=!(signup||password||reset);
+  $("requirements").textContent=signup
+    ?"Use 3–32 letters, numbers or underscores for your username and at least 15 characters for your password."
+    :"Use at least 15 characters for your new password.";
+  $("lostCode").hidden=!reset;
+  for(const [name,visible] of Object.entries({password:!reset,code:reset,newPassword:password||reset,confirm:signup||password||reset})) {
+    const field=form.elements[name];
+    field.closest("label").hidden=field.disabled=!visible;
+    field.value="";
+  }
+  $("passwordLabel").textContent=signup?"Choose a password":login?"Password":"Current password";
   form.elements.password.autocomplete=signup?"new-password":"current-password";
-  form.elements.password.value="";
-  $("submit").textContent=signup?"Create account":"Log in";
-  $("change").textContent=signup?"Already a player? Log in":"New here? Create an account";
+  $("submit").textContent=submit;
+  $("forgot").hidden=!(login||password);
+  $("change").textContent=login?"Create an account":player?"Back to profile":"Back to log in";
   $("error").textContent="";
-  open("auth",$("submit").textContent);
-  form.elements.username.focus();
+  open("auth",title);
+  form.elements.username.focus({preventScroll:true});
 }
 $("account").onclick=()=>account();
-$("change").onclick=()=>account(!creating);
-$("credentials").onsubmit=async event=>{
+$("change").onclick=()=>account(accountMode==="sign-in"?"create":"sign-in");
+$("forgot").onclick=()=>account("reset-password");
+$("managePassword").onclick=()=>account("change-password");
+$("getCode").onclick=()=>account("recovery-code");
+function showBackup(code,updated) {
+  form.reset();
+  $("backupCode").textContent=code;
+  $("backupStatus").textContent=updated?"Password updated. Sign in again with your new password.":"Your recovery code is ready.";
+  $("copyStatus").textContent="";
+  $("finishCode").textContent=updated?"Back to log in":"Done";
+  $("finishCode").onclick=()=>{
+    $("backupCode").textContent="";
+    if(updated)account();else panel.close();
+  };
+  open("backup","Save your code");
+}
+$("copyCode").onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText($("backupCode").textContent);
+    $("copyStatus").textContent="Copied. Save it somewhere private.";
+  } catch { $("copyStatus").textContent="Select the code to copy it manually."; }
+};
+panel.addEventListener("cancel",e=>{if($("submit").disabled)e.preventDefault();});
+form.onsubmit=async event=>{
   event.preventDefault();
-  const form=event.currentTarget;
   if ($("submit").disabled) return;
-  $("submit").disabled=$("change").disabled=true;
-  $("error").textContent=creating?"Creating your account…":"Signing in…";
+  const mode=accountMode,fields=Object.fromEntries(new FormData(form));
+  if (fields.confirm!==undefined && fields.confirm!==(fields.newPassword??fields.password)) {
+    $("error").textContent="The passwords don’t match.";
+    form.elements.confirm.focus();
+    return;
+  }
+  delete fields.confirm;
+  const busy=value=>{for(const id of ["submit","change","forgot","dismiss"])$(id).disabled=value;};
+  busy(true);
+  $("error").textContent="";
   ++requestId;
   try {
     await accountReady;
-    const result=await api(creating?"create":"sign-in", Object.fromEntries(new FormData(form)));
-    identity(result.player);
-    await reload();
-    $("saved").textContent="Signed in";
-    panel.close();
+    const result=await api(mode,fields);
+    if(result.player)identity(result.player);
+    if(result.signedOut)identity(null);
+    const updated=mode==="change-password"||mode==="reset-password";
+    if(result.recoveryCode)showBackup(result.recoveryCode,updated);
+    else panel.close();
+    if(result.player||result.signedOut)await reload();
   } catch(err) {
     $("error").textContent=err.message;
-    if (err.cause===409) await refresh();
-  } finally { $("submit").disabled=$("change").disabled=false; }
+    if(err.cause===409)await refresh();
+  } finally { busy(false); }
 };
 $("logout").onclick=async()=>{
   $("logout").disabled=true;
@@ -552,7 +603,8 @@ window.addEventListener("online",()=>{if(!game)accountReady=refresh().then(reloa
 window.addEventListener("pageshow",e=>{if(e.persisted&&!game)accountReady=refresh().then(reload);});
 accountReady=refresh().then(reload);
 dayCard();
-if(location.hash==="#login")accountReady.then(()=>account());
+const accountLinks=new Map([["#login","sign-in"],["#password","change-password"],["#reset","reset-password"]]);
+if(accountLinks.has(location.hash))accountReady.then(()=>account(accountLinks.get(location.hash)));
 if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
   const code=challenges.get("room");
   accountReady.then(()=>{
@@ -564,5 +616,5 @@ if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
 // Installed PWAs can receive an invite in an already-open window. A new
 // fragment never interrupts an active game.
 window.addEventListener("hashchange",()=>{
-  if(!game && /^#(room=|daily(?:&|$)|login$)/.test(location.hash))location.reload();
+  if(!game && /^#(room=|daily(?:&|$)|login$|password$|reset$)/.test(location.hash))location.reload();
 });
