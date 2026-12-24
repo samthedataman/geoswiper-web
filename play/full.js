@@ -603,8 +603,11 @@ window.addEventListener("online",()=>{if(!game)accountReady=refresh().then(reloa
 window.addEventListener("pageshow",e=>{if(e.persisted&&!game)accountReady=refresh().then(reload);});
 accountReady=refresh().then(reload);
 dayCard();
-const accountLinks=new Map([["#login","sign-in"],["#password","change-password"],["#reset","reset-password"]]);
-if(accountLinks.has(location.hash))accountReady.then(()=>account(accountLinks.get(location.hash)));
+// Only the login link needs to decide between sign-in and an existing profile.
+// A password link can open while the lobby is still loading.
+if(location.hash==="#reset")account("reset-password");
+if(location.hash==="#password")account("change-password");
+if(location.hash==="#login")accountReady.then(()=>account());
 if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
   const code=challenges.get("room");
   accountReady.then(()=>{

@@ -1,5 +1,5 @@
 // Scope is /play/ only. Account requests, results and ranks are network-only.
-const prefix="geoswiper-five-", cacheName=prefix+"8";
+const prefix="geoswiper-five-", cacheName=prefix+"9";
 const streets=["rouen","tokyo","simons-town","quebec-city","carquin","gaithersburg"];
 const offline=[
   "/play/","/play/full.css","/play/audio.js","/play/full.js","/play/multiplayer.js","/play/engine.mjs","/play/road.png","/play/offline.html","/play/game.css","/play/game.js","/play/manifest.webmanifest",
@@ -36,10 +36,21 @@ async function preload() {
 self.addEventListener("install",event=>event.waitUntil(preload()));
 self.addEventListener("activate",event=>{
   event.waitUntil((async()=>{
-    for(const key of await caches.keys()) {
-      if(key.startsWith(prefix) && key!==cacheName) await caches.delete(key);
-    }
+    const old=(await caches.keys()).filter(key=>key.startsWith(prefix) && key!==cacheName);
+    // Pre-v8 pages ignored the two password links. Only reopen these exact
+    // links during that upgrade. Leave current forms and game tabs intact.
+    const legacy=old.length>0 && old.every(key=>/^[1-7]$/.test(key.slice(prefix.length)));
+    const tabs=legacy?await self.clients.matchAll({type:"window",includeUncontrolled:true}):[];
+    for(const key of old)await caches.delete(key);
     await self.clients.claim();
+    for(const tab of tabs) {
+      const url=new URL(tab.url);
+      if(url.origin!==self.location.origin || url.pathname!=="/play/" || url.search)continue;
+      if(url.hash!=="#reset" && url.hash!=="#password")continue;
+      // Fetches for the new document must wait for activation to finish.
+      url.search="?account";
+      tab.navigate(url.href).catch(()=>{});
+    }
   })());
 });
 self.addEventListener("fetch",event=>{
