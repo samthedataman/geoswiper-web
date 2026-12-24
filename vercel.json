@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/api/browser/:action(me|sign-in|create|change-password|reset-password|recovery-code|email-status|email-enroll|email-verify|email-remove|email-request|logout|ranks|game|start|daily|solo|pass|rooms|active|here|friends|search|contact)",
+      "source": "/api/browser/:action(me|sign-in|create|change-password|reset-password|recovery-code|phone-request|phone-confirm|email-status|email-enroll|email-verify|email-remove|email-request|logout|ranks|game|start|daily|solo|pass|rooms|active|here|friends|search|contact)",
       "destination": "https://geoswipe-app.onrender.com/api/browser/:action"
     }
   ],

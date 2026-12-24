@@ -5,10 +5,13 @@ const form=$("entry");
 const fragment=location.hash;
 if(fragment)history.replaceState(null,"",location.pathname);
 let proof=/^#(verify-email|email-reset)=([0-9A-F]{32})$/.exec(fragment);
-const mode=proof ? (proof[1]==="verify-email"?"email-verify":"reset-password")
-  : fragment==="#setup"?"email-enroll":fragment==="#remove"?"email-remove":"email-request";
+let challenge, cooldown;
+let mode=proof ? (proof[1]==="verify-email"?"email-verify":"reset-password")
+  : fragment==="#phone"?"phone-request":fragment==="#setup"?"email-enroll":fragment==="#remove"?"email-remove":"email-request";
 const screens={
-  "email-request":["Forgot your password?","Enter your private login name. We’ll send a 15-minute link to the recovery email you verified.","Email me a reset link",["username"]],
+  "phone-request":["Use your original phone","For older logins without a recovery email. Enter the login you saved. Keep your original iPhone or Android phone nearby and check that GeoSwiper notifications are on.","Send a code to my phone",["username"]],
+  "phone-confirm":["Check your phone","If your login has an eligible phone, we sent a notification. Stay on this page and enter the eight digits here within 10 minutes. Never share your code.","Verify code",["digits"]],
+  "email-request":["Forgot your password?","Played before email recovery was available? Try your original phone. Or enter your login below to get a link at your verified email.","Email me a reset link",["username"]],
   "email-enroll":["Set up recovery email","Confirm your current login and add an email you control. We’ll send a link to verify it. This address is private and only used for account recovery.","Send verification link",["username","password","email"]],
   "email-verify":["Verify your email","Enter the email address that received this link. Only continue if you requested this in GeoSwiper.","Verify recovery email",["email"]],
   "email-remove":["Remove recovery email","Confirm your login. You’ll need a saved recovery code if you forget your password.","Remove email",["username","password"]],
@@ -19,8 +22,8 @@ function show(title,message){
   $("title").focus({preventScroll:true});
 }
 function finish(title,message,login=true){
-  proof=null;form.reset();form.hidden=true;
-  $("remove").hidden=$("saved").hidden=true;
+  proof=challenge=null;clearInterval(cooldown);form.reset();form.hidden=true;
+  for(const id of ["remove","saved","resend","other","phone"])$(id).hidden=true;
   $("continue").hidden=!login;$("back").hidden=login;
   show(title,message);
 }
@@ -38,11 +41,13 @@ async function api(action,body) {
   }finally{clearTimeout(timer);}
 }
 async function setup(){
-  if(fragment&&!proof&&!["#setup","#remove"].includes(fragment)){
+  if(fragment&&!proof&&!["#setup","#remove","#phone"].includes(fragment)){
     finish("Link not recognized","Open the complete link from your latest email.",false);
     $("retry").hidden=false;return;
   }
-  if(!proof){
+  $("phone").hidden=mode!=="email-request";
+  $("other").hidden=!mode.startsWith("phone-");
+  if(!proof&&!mode.startsWith("phone-")){
     try{
       const status=await api("email-status");
       if(!status.enabled&&mode!=="email-remove"){
@@ -52,6 +57,9 @@ async function setup(){
       $("remove").hidden=!(mode==="email-enroll"&&status.verified);
     }catch(e){show("Couldn’t load recovery",e.message);return;}
   }
+  render();
+}
+function render(){
   const [title,copy,label,visible]=screens[mode];
   show(title,copy);$("submit").textContent=label;
   $("saved").hidden=mode!=="email-request";
@@ -66,19 +74,42 @@ form.onsubmit=async event=>{
     $("error").textContent="The passwords don’t match.";form.elements.confirm.focus();return;
   }
   delete fields.confirm;
+  if(mode==="phone-confirm")Object.assign(fields,{challenge,username:form.elements.username.value});
   if(proof)fields[mode==="reset-password"?"code":"token"]=proof[2];
   $("submit").disabled=true;$("error").textContent="";
   try{
     const result=await api(mode,fields);
+    if(mode==="phone-request"){
+      challenge=result.challenge;
+      mode="phone-confirm";render();
+      form.elements.digits.value="";form.elements.digits.focus();
+      const start=Date.now();
+      const tick=()=>{
+        const seconds=Math.ceil(65-(Date.now()-start)/1000);
+        $("resend").disabled=seconds>0;
+        $("resend").textContent=seconds>0?"Resend in "+seconds+"s":"Send a new code";
+        if(seconds<=0)clearInterval(cooldown);
+      };
+      clearInterval(cooldown);tick();cooldown=setInterval(tick,1000);
+      $("resend").hidden=false;return;
+    }
+    if(mode==="phone-confirm"){
+      challenge=null;clearInterval(cooldown);$("resend").hidden=true;
+      form.elements.digits.value="";proof=["","email-reset",result.code];mode="reset-password";render();
+      $("copy").textContent="Your phone is verified. Choose a new password in the next five minutes. Your scores and friends stay with your player.";
+      form.elements.newPassword.focus();return;
+    }
     if(mode==="email-request")finish("Check your inbox","If this login has a verified recovery email, a reset link is on its way. Check spam, too. The link expires in 15 minutes.",false);
     if(mode==="email-enroll")finish("Check your inbox","Open the verification link within 15 minutes. Your recovery email won’t change until you confirm it.",false);
     if(mode==="email-verify")finish("Email verified","Your recovery email is ready for iPhone, Android and web.");
     if(mode==="email-remove")finish("Email removed","You can still use your saved recovery code.");
     if(mode==="reset-password"){
       finish("Password updated","Save this replacement recovery code in your password manager. Your previous code has expired. Sign back in with your new password.");
+      $("secure").hidden=false;
       $("code").textContent=result.recoveryCode;$("backup").hidden=false;
     }
   }catch(e){
+    if(mode==="phone-request")render();
     $("error").textContent=e.message;
     if(proof&&[400,401].includes(e.cause)){
       $("retry").href=mode==="email-verify"?"/account/#setup":"/account/";
@@ -86,11 +117,15 @@ form.onsubmit=async event=>{
     }
   }finally{$("submit").disabled=false;}
 };
+$("resend").onclick=()=>{
+  if($("submit").disabled||$("resend").disabled||mode!=="phone-confirm")return;
+  $("resend").hidden=true;mode="phone-request";render();form.requestSubmit();
+};
 $("copyCode").onclick=async()=>{
   try{await navigator.clipboard.writeText($("code").textContent);$("copied").textContent="Copied. Save it somewhere private.";}
   catch{$("copied").textContent="Select the code to copy it.";}
 };
-window.addEventListener("pagehide",()=>{proof=null;form.reset();$("code").textContent="";});
+window.addEventListener("pagehide",()=>{proof=challenge=null;clearInterval(cooldown);form.reset();$("code").textContent="";});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
 window.addEventListener("hashchange",()=>location.reload());
 setup();

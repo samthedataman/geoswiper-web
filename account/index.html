@@ -19,8 +19,10 @@
     <h1 id="title" tabindex="-1">Reset password</h1>
     <p id="copy">Loading your recovery options…</p>
     <noscript>Turn on JavaScript to manage your account.</noscript>
+    <a id="phone" href="/account/#phone" hidden>Use my original phone <span aria-hidden="true">›</span></a>
     <form id="entry" hidden>
       <label>Login name<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your private username" minlength="3" maxlength="33" required></label>
+      <label>8-digit code<input name="digits" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="From your notification" required></label>
       <label>Current password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
       <label>Recovery email<input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" required></label>
       <label>New password<input name="newPassword" autocomplete="new-password" type="password" minlength="15" maxlength="256" placeholder="At least 15 characters" required></label>
@@ -33,6 +35,9 @@
       <button id="copyCode">Copy recovery code</button>
       <p role="status" id="copied"></p>
     </div>
+    <button id="resend" hidden>Send a new code</button>
+    <a id="other" href="/account/" hidden>Try another way</a>
+    <a id="secure" class="primary" href="/account/#setup" hidden>Verify a recovery email</a>
     <a id="continue" class="primary" href="/play/#login" hidden>Sign in</a>
     <a id="saved" href="/play/#reset">Use a saved recovery code</a>
     <a id="remove" href="/account/#remove" hidden>Remove my recovery email</a>

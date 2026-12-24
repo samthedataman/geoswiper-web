@@ -83,6 +83,7 @@ function account(mode="sign-in") {
     ?"Use 3–32 letters, numbers or underscores for your username and at least 15 characters for your password."
     :"Use at least 15 characters for your new password.";
   $("lostCode").hidden=!reset;
+  $("phoneReset").hidden=!reset;
   $("emailReset").hidden=true;
   if(reset)emailOption("emailReset");
   for(const [name,visible] of Object.entries({password:!reset,code:reset,newPassword:password||reset,confirm:signup||password||reset})) {

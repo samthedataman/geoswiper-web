@@ -1,5 +1,10 @@
 @font-face{font-family:Park;src:url(/play/fonts/NationalPark-ExtraBold.ttf);font-weight:700 900;font-display:swap}
 @font-face{font-family:Park;src:url(/play/fonts/NationalPark-Medium.ttf);font-weight:100 600;font-display:swap}
+#phone{justify-content:space-between;background:#ffcb1910;border:1px solid #ffd83e75;border-radius:16px;padding:9px 17px;gap:8px;font-size:18px}
+#phone span{font:26px system-ui}
+#resend{margin:auto}#resend:disabled{color:#c7bfae;cursor:default}
+input[name=digits]{font-size:22px;letter-spacing:.14em}
+input[name=digits]::placeholder{letter-spacing:normal;font-size:16px}
 :root{color-scheme:dark;--gold:#ffca19;--paper:#fff9ec;font:17px/1.45 Park,system-ui,sans-serif;background:#141311;color:var(--paper)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
