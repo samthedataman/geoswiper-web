@@ -83,3 +83,43 @@ test("account links land outside the game cache with strict headers and same-ori
   assert.ok(html.includes('href="/account/#setup"'));
   assert.ok(html.includes('href="/account/"'));
 });
+
+test("guest recovery keeps the guest out of the password step and binds confirmation to the original tab", async()=>{
+  const page=read("account/index.html");
+  assert.match(page,/href="\/account\/#guest"/);
+  assert.match(page,/name="guest"[^>]*autocomplete="off"/);
+  const nodes={},calls=[];
+  const field=name=>({name,value:"",closest(){return this;},focus(){}});
+  const elements=Object.fromEntries(["username","guest","password","digits","newPassword","confirm","email","provider"].map(k=>[k,field(k)]));
+  nodes.entry={elements,querySelectorAll:()=>Object.values(elements)};
+  const get=id=>nodes[id]??=(field(id));
+  const sandbox={
+    document:{getElementById:get},window:{addEventListener(){}},
+    location:{hash:"#guest",pathname:"/account/"},history:{replaceState(){}},
+    setTimeout,clearTimeout,setInterval:()=>0,clearInterval,AbortController,
+    FormData:class {
+      constructor(form){return Object.values(form.elements).filter(x=>!x.disabled).map(x=>[x.name,x.value]);}
+    },
+    fetch:async(path,options)=>{
+      calls.push([path,JSON.parse(options.body)]);
+      return {ok:true,json:async()=>calls.length===1?{challenge:"browser-bound"}:{code:"reset-proof"}};
+    }
+  };
+  await runInNewContext(read("account/account.js"),sandbox);
+  const submit=()=>nodes.entry.onsubmit({preventDefault(){}});
+  const visible=()=>Object.keys(elements).filter(k=>!elements[k].disabled);
+  assert.deepEqual(visible(),["username","guest"]);
+  elements.username.value="saved_player";
+  elements.guest.value="bad";
+  await submit();
+  assert.equal(calls.length,0);
+  elements.guest.value="Guest A1C2";
+  await submit();
+  assert.deepEqual(calls[0],["/api/browser/phone-request",{username:"saved_player",guest:"Guest A1C2"}]);
+  assert.deepEqual(visible(),["digits"]);
+  assert.match(get("title").textContent,/Open GeoSwiper/);
+  elements.digits.value="12345678";
+  await submit();
+  assert.deepEqual(calls[1],["/api/browser/phone-confirm",{username:"saved_player",challenge:"browser-bound",digits:"12345678"}]);
+  assert.deepEqual(visible(),["username","newPassword","confirm"]);
+});

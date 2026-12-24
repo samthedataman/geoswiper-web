@@ -22,6 +22,7 @@
     <a id="phone" href="/account/#phone" hidden>Use my original phone <span aria-hidden="true">›</span></a>
     <form id="entry" hidden>
       <label>Login name<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your private username" minlength="3" maxlength="33" required></label>
+      <label hidden>Guest name on this phone<input name="guest" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="Guest ABCD" maxlength="10" required disabled></label>
       <label>8-digit code<input name="digits" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="From your notification" required></label>
       <label hidden>Sign-in to disconnect<select name="provider" disabled><option value="google">Google</option><option value="apple">Apple</option></select></label>
       <label>Current password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
@@ -37,6 +38,7 @@
       <p role="status" id="copied"></p>
     </div>
     <button id="resend" hidden>Send a new code</button>
+    <a id="guestHelp" href="/account/#guest" hidden>Stuck on a guest profile?</a>
     <a id="other" href="/account/" hidden>Try another way</a>
     <a id="secure" class="primary" href="/account/#setup" hidden>Verify a recovery email</a>
     <a id="continue" class="primary" href="/play/#login" hidden>Sign in</a>
