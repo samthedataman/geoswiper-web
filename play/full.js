@@ -56,10 +56,21 @@ const modes={
   "recovery-code":["Get a recovery code","Confirm your password. A new code replaces any earlier one.","Generate code"]
 };
 const form=$("credentials");
+async function emailOption(control) {
+  const button=$(control);
+  button.hidden=true;
+  try {
+    const {enabled,verified}=await api("email-status");
+    if(control==="emailReset"&&accountMode!=="reset-password")return;
+    if(control==="emailSetup")button.textContent=verified?"Manage recovery email":"Set up recovery email";
+    button.hidden=!(enabled||(control==="emailSetup"&&verified));
+  } catch { /* Code recovery stays available offline or during a rollout. */ }
+}
 function account(mode="sign-in") {
   if (player && mode==="sign-in") {
     $("record").textContent="Logged in · Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
     $("logout-error").textContent="";
+    emailOption("emailSetup");
     open("user",player.name);
     return;
   }
@@ -72,6 +83,8 @@ function account(mode="sign-in") {
     ?"Use 3–32 letters, numbers or underscores for your username and at least 15 characters for your password."
     :"Use at least 15 characters for your new password.";
   $("lostCode").hidden=!reset;
+  $("emailReset").hidden=true;
+  if(reset)emailOption("emailReset");
   for(const [name,visible] of Object.entries({password:!reset,code:reset,newPassword:password||reset,confirm:signup||password||reset})) {
     const field=form.elements[name];
     field.closest("label").hidden=field.disabled=!visible;
@@ -101,6 +114,7 @@ function showBackup(code,updated) {
     $("backupCode").textContent="";
     if(updated)account();else panel.close();
   };
+  emailOption("backupEmail");
   open("backup","Save your code");
 }
 $("copyCode").onclick=async()=>{

@@ -88,6 +88,7 @@
  <h2 id="heading">Log in</h2>
  <section id="auth" hidden>
   <p id="explain"></p>
+  <a class="email-link" hidden id="emailReset" href="/account/">Email me a reset link</a>
   <form id="credentials" method="dialog">
    <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="33" minlength="3" pattern="@?[a-zA-Z0-9_]{3,32}" title="3–32 letters, numbers or underscores"></label>
    <label id="oldLine"><span id="passwordLabel">Password</span><input type="password" name="password" required minlength="15" maxlength="256" autocomplete="current-password"></label>
@@ -102,16 +103,17 @@
    <button id="forgot">Forgot password?</button>
    <button id="change"></button>
   </div>
-  <p hidden id="lostCode">No code? Check Apple Passwords or Google Password Manager for GeoSwiper. <a href="/support/#login" target="_blank" rel="noopener">Get help</a></p>
+  <p hidden id="lostCode">No code or verified email? Check Apple Passwords or Google Password Manager for GeoSwiper. <a href="/support/#login" target="_blank" rel="noopener">Get help</a></p>
   <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
  </section>
- <section id="user" hidden><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><div class="login-options"><button id="managePassword">Change password</button><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="user" hidden><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><div class="login-options"><button id="managePassword">Change password</button><a class="email-link" id="emailSetup" href="/account/#setup" hidden>Set up recovery email</a><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
  <section id="backup" hidden>
   <p id="backupStatus"></p>
   <p>Save this one-time code in your password manager. It can reset your password. Keep it private.</p>
   <code id="backupCode"></code>
   <button id="copyCode">Copy code</button>
   <p id="copyStatus" role="status"></p>
+  <a class="email-link" id="backupEmail" href="/account/#setup" hidden>Set up recovery email</a>
   <button class="primary" id="finishCode">Done</button>
  </section>
  <section id="ranking" hidden><p>Solo rating across GeoSwiper. Five Streets is unranked.</p><div id="rows" aria-live="polite"></div></section>

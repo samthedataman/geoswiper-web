@@ -1,0 +1,96 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const form=$("entry");
+// Capture once, in memory only. Do not pass a token in a request URL or on a redirect.
+const fragment=location.hash;
+if(fragment)history.replaceState(null,"",location.pathname);
+let proof=/^#(verify-email|email-reset)=([0-9A-F]{32})$/.exec(fragment);
+const mode=proof ? (proof[1]==="verify-email"?"email-verify":"reset-password")
+  : fragment==="#setup"?"email-enroll":fragment==="#remove"?"email-remove":"email-request";
+const screens={
+  "email-request":["Forgot your password?","Enter your private login name. We’ll send a 15-minute link to the recovery email you verified.","Email me a reset link",["username"]],
+  "email-enroll":["Set up recovery email","Confirm your current login and add an email you control. We’ll send a link to verify it. This address is private and only used for account recovery.","Send verification link",["username","password","email"]],
+  "email-verify":["Verify your email","Enter the email address that received this link. Only continue if you requested this in GeoSwiper.","Verify recovery email",["email"]],
+  "email-remove":["Remove recovery email","Confirm your login. You’ll need a saved recovery code if you forget your password.","Remove email",["username","password"]],
+  "reset-password":["Choose a new password","Your player, scores and friends stay the same. You’ll need to sign in again on your devices.","Reset password",["username","newPassword","confirm"]]
+};
+function show(title,message){
+  $("title").textContent=title;$("copy").textContent=message;$("error").textContent="";
+  $("title").focus({preventScroll:true});
+}
+function finish(title,message,login=true){
+  proof=null;form.reset();form.hidden=true;
+  $("remove").hidden=$("saved").hidden=true;
+  $("continue").hidden=!login;$("back").hidden=login;
+  show(title,message);
+}
+async function api(action,body) {
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),13000);
+  try{
+    const res=await fetch("/api/browser/"+action,{method:body?"POST":"GET",credentials:"same-origin",redirect:"error",cache:"no-store",
+      headers:{"X-GeoSwipe-Client":"web","Content-Type":"application/json"},body:JSON.stringify(body),signal:ctrl.signal});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||"Please try again.",{cause:res.status});
+    return data;
+  }catch(e){
+    if(Number.isInteger(e.cause))throw e;
+    throw new Error("Couldn’t reach GeoSwiper. Check your connection and try again.");
+  }finally{clearTimeout(timer);}
+}
+async function setup(){
+  if(fragment&&!proof&&!["#setup","#remove"].includes(fragment)){
+    finish("Link not recognized","Open the complete link from your latest email.",false);
+    $("retry").hidden=false;return;
+  }
+  if(!proof){
+    try{
+      const status=await api("email-status");
+      if(!status.enabled&&mode!=="email-remove"){
+        show("Email is unavailable","You can still reset your password with a recovery code you saved earlier.");return;
+      }
+      if(mode==="email-remove"&&!status.verified){finish("Sign in first","Open your profile on the web to remove your recovery email.");return;}
+      $("remove").hidden=!(mode==="email-enroll"&&status.verified);
+    }catch(e){show("Couldn’t load recovery",e.message);return;}
+  }
+  const [title,copy,label,visible]=screens[mode];
+  show(title,copy);$("submit").textContent=label;
+  $("saved").hidden=mode!=="email-request";
+  for(const field of form.querySelectorAll("input"))field.closest("label").hidden=field.disabled=!visible.includes(field.name);
+  form.hidden=false;
+}
+form.onsubmit=async event=>{
+  event.preventDefault();
+  if($("submit").disabled)return;
+  const fields=Object.fromEntries(new FormData(form));
+  if(fields.confirm!==undefined&&fields.confirm!==fields.newPassword){
+    $("error").textContent="The passwords don’t match.";form.elements.confirm.focus();return;
+  }
+  delete fields.confirm;
+  if(proof)fields[mode==="reset-password"?"code":"token"]=proof[2];
+  $("submit").disabled=true;$("error").textContent="";
+  try{
+    const result=await api(mode,fields);
+    if(mode==="email-request")finish("Check your inbox","If this login has a verified recovery email, a reset link is on its way. Check spam, too. The link expires in 15 minutes.",false);
+    if(mode==="email-enroll")finish("Check your inbox","Open the verification link within 15 minutes. Your recovery email won’t change until you confirm it.",false);
+    if(mode==="email-verify")finish("Email verified","Your recovery email is ready for iPhone, Android and web.");
+    if(mode==="email-remove")finish("Email removed","You can still use your saved recovery code.");
+    if(mode==="reset-password"){
+      finish("Password updated","Save this replacement recovery code in your password manager. Your previous code has expired. Sign back in with your new password.");
+      $("code").textContent=result.recoveryCode;$("backup").hidden=false;
+    }
+  }catch(e){
+    $("error").textContent=e.message;
+    if(proof&&[400,401].includes(e.cause)){
+      $("retry").href=mode==="email-verify"?"/account/#setup":"/account/";
+      $("retry").hidden=false;
+    }
+  }finally{$("submit").disabled=false;}
+};
+$("copyCode").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("code").textContent);$("copied").textContent="Copied. Save it somewhere private.";}
+  catch{$("copied").textContent="Select the code to copy it.";}
+};
+window.addEventListener("pagehide",()=>{proof=null;form.reset();$("code").textContent="";});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+window.addEventListener("hashchange",()=>location.reload());
+setup();

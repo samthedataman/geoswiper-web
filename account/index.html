@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#141311">
+  <title>Account recovery · GeoSwiper</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/account/account.css">
+  <script defer src="/account/account.js"></script>
+</head>
+<body>
+<main>
+  <a class="brand" href="/play/"><img src="/assets/icon-96.webp" width="38" height="38" alt="">GeoSwiper</a>
+  <section aria-labelledby="title">
+    <div class="eyebrow">Player account</div>
+    <h1 id="title" tabindex="-1">Reset password</h1>
+    <p id="copy">Loading your recovery options…</p>
+    <noscript>Turn on JavaScript to manage your account.</noscript>
+    <form id="entry" hidden>
+      <label>Login name<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your private username" minlength="3" maxlength="33" required></label>
+      <label>Current password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
+      <label>Recovery email<input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" required></label>
+      <label>New password<input name="newPassword" autocomplete="new-password" type="password" minlength="15" maxlength="256" placeholder="At least 15 characters" required></label>
+      <label>Confirm password<input name="confirm" autocomplete="new-password" type="password" minlength="15" maxlength="256" required></label>
+      <p id="error" role="alert"></p>
+      <button class="primary" id="submit"></button>
+    </form>
+    <div id="backup" hidden>
+      <code id="code"></code>
+      <button id="copyCode">Copy recovery code</button>
+      <p role="status" id="copied"></p>
+    </div>
+    <a id="continue" class="primary" href="/play/#login" hidden>Sign in</a>
+    <a id="saved" href="/play/#reset">Use a saved recovery code</a>
+    <a id="remove" href="/account/#remove" hidden>Remove my recovery email</a>
+    <a id="retry" href="/account/" hidden>Request a new link</a>
+    <a id="back" href="/play/#login">Back to sign in</a>
+  </section>
+  <footer><a href="/support/#login">Account help</a> <a href="/privacy/">Privacy</a></footer>
+</main>
+</body>
+</html>

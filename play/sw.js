@@ -1,5 +1,5 @@
 // Scope is /play/ only. Account requests, results and ranks are network-only.
-const prefix="geoswiper-five-", cacheName=prefix+"9";
+const prefix="geoswiper-five-", cacheName=prefix+"10";
 const streets=["rouen","tokyo","simons-town","quebec-city","carquin","gaithersburg"];
 const offline=[
   "/play/","/play/full.css","/play/audio.js","/play/full.js","/play/multiplayer.js","/play/engine.mjs","/play/road.png","/play/offline.html","/play/game.css","/play/game.js","/play/manifest.webmanifest",

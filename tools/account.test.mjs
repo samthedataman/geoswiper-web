@@ -66,3 +66,20 @@ test("only legacy caches reopen previously unsupported password links on upgrade
       : ["claim"]);
   }
 });
+
+test("account links land outside the game cache with strict headers and same-origin recovery routes", () => {
+  const rule = config.rewrites.find(r => r.source.startsWith("/api/browser/"));
+  for(const path of ["email-enroll","email-request","email-status","email-verify","email-remove"]){
+    assert.ok(rule.source.includes(path));
+    assert.ok(read("account/account.js").includes('"'+path+'"'));
+  }
+  const headers=Object.fromEntries(config.headers.find(h=>h.source==="/account/(.*)").headers.map(h=>[h.key,h.value]));
+  assert.match(headers["Cache-Control"], /no-store/);
+  assert.equal(headers["Referrer-Policy"],"no-referrer");
+  assert.match(headers["Content-Security-Policy"],/frame-ancestors 'none'/);
+  assert.ok(!read("play/sw.js").includes('"/account/'));
+  assert.match(read("account/account.js"),/history\.replaceState/);
+  assert.doesNotMatch(read("account/account.js"),/localStorage|sessionStorage|innerHTML/);
+  assert.ok(html.includes('href="/account/#setup"'));
+  assert.ok(html.includes('href="/account/"'));
+});

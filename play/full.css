@@ -111,3 +111,7 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,#302d22 0%,#14
 #backupCode{display:block;background:#141411;color:#a9edc7;padding:16px;border-radius:12px;font:700 18px/1.55 ui-monospace,monospace;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;letter-spacing:1px}
 #copyCode{margin-bottom:8px}
 #logout{min-height:44px}
+
+.email-link{display:flex;align-items:center;justify-content:center;font-size:16px;min-height:46px;font-weight:800;color:var(--sun)}
+#emailReset{background:#ffce4917;border-radius:14px;border:1px solid #ffce4970;margin:0 0 16px}
+.email-link[hidden]{display:none}

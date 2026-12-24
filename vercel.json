@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/api/browser/:action(me|sign-in|create|change-password|reset-password|recovery-code|logout|ranks|game|start|daily|solo|pass|rooms|active|here|friends|search|contact)",
+      "source": "/api/browser/:action(me|sign-in|create|change-password|reset-password|recovery-code|email-status|email-enroll|email-verify|email-remove|email-request|logout|ranks|game|start|daily|solo|pass|rooms|active|here|friends|search|contact)",
       "destination": "https://geoswipe-app.onrender.com/api/browser/:action"
     }
   ],
@@ -13,6 +13,15 @@
           "key": "Cache-Control",
           "value": "private, no-store"
         }
+      ]
+    },
+    {
+      "source": "/account/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'" }
       ]
     },
     {
