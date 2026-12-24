@@ -23,6 +23,7 @@
     <form id="entry" hidden>
       <label>Login name<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your private username" minlength="3" maxlength="33" required></label>
       <label>8-digit code<input name="digits" type="text" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="From your notification" required></label>
+      <label hidden>Sign-in to disconnect<select name="provider" disabled><option value="google">Google</option><option value="apple">Apple</option></select></label>
       <label>Current password<input name="password" autocomplete="current-password" type="password" maxlength="256" required></label>
       <label>Recovery email<input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" required></label>
       <label>New password<input name="newPassword" autocomplete="new-password" type="password" minlength="15" maxlength="256" placeholder="At least 15 characters" required></label>

@@ -5,10 +5,13 @@ const form=$("entry");
 const fragment=location.hash;
 if(fragment)history.replaceState(null,"",location.pathname);
 let proof=/^#(verify-email|email-reset)=([0-9A-F]{32})$/.exec(fragment);
+const linking=/^#connect=(google|apple)-([a-f0-9]{64})$/.exec(fragment);
 let challenge, cooldown;
-let mode=proof ? (proof[1]==="verify-email"?"email-verify":"reset-password")
+let mode=linking?"provider-finish":fragment==="#disconnect"?"provider-remove":proof ? (proof[1]==="verify-email"?"email-verify":"reset-password")
   : fragment==="#phone"?"phone-request":fragment==="#setup"?"email-enroll":fragment==="#remove"?"email-remove":"email-request";
 const screens={
+  "provider-finish":["Connect "+(linking?.[1]==="apple"?"Apple":"Google")+"?","Confirm the login and password for your current player. Only continue if you picked this provider yourself.","Connect sign-in",["username","password"]],
+  "provider-remove":["Disconnect a sign-in","Confirm your password to remove a provider from this player. Your GeoSwiper login, scores and friends will stay.","Disconnect",["provider","username","password"]],
   "phone-request":["Use your original phone","For older logins without a recovery email. Enter the login you saved. Keep your original iPhone or Android phone nearby and check that GeoSwiper notifications are on.","Send a code to my phone",["username"]],
   "phone-confirm":["Check your phone","If your login has an eligible phone, we sent a notification. Stay on this page and enter the eight digits here within 10 minutes. Never share your code.","Verify code",["digits"]],
   "email-request":["Forgot your password?","Played before email recovery was available? Try your original phone. Or enter your login below to get a link at your verified email.","Email me a reset link",["username"]],
@@ -41,13 +44,13 @@ async function api(action,body) {
   }finally{clearTimeout(timer);}
 }
 async function setup(){
-  if(fragment&&!proof&&!["#setup","#remove","#phone"].includes(fragment)){
+  if(fragment&&!proof&&!linking&&!["#disconnect","#setup","#remove","#phone"].includes(fragment)){
     finish("Link not recognized","Open the complete link from your latest email.",false);
     $("retry").hidden=false;return;
   }
   $("phone").hidden=mode!=="email-request";
   $("other").hidden=!mode.startsWith("phone-");
-  if(!proof&&!mode.startsWith("phone-")){
+  if(!proof&&!mode.startsWith("phone-")&&!mode.startsWith("provider-")){
     try{
       const status=await api("email-status");
       if(!status.enabled&&mode!=="email-remove"){
@@ -63,7 +66,7 @@ function render(){
   const [title,copy,label,visible]=screens[mode];
   show(title,copy);$("submit").textContent=label;
   $("saved").hidden=mode!=="email-request";
-  for(const field of form.querySelectorAll("input"))field.closest("label").hidden=field.disabled=!visible.includes(field.name);
+  for(const field of form.querySelectorAll("input,select"))field.closest("label").hidden=field.disabled=!visible.includes(field.name);
   form.hidden=false;
 }
 form.onsubmit=async event=>{
@@ -75,10 +78,13 @@ form.onsubmit=async event=>{
   }
   delete fields.confirm;
   if(mode==="phone-confirm")Object.assign(fields,{challenge,username:form.elements.username.value});
+  if(linking)fields.grant=linking[2];
   if(proof)fields[mode==="reset-password"?"code":"token"]=proof[2];
   $("submit").disabled=true;$("error").textContent="";
   try{
     const result=await api(mode,fields);
+    if(mode==="provider-finish")finish("Sign-in connected","Use this provider next time to sign in to your existing player.",false);
+    if(mode==="provider-remove")finish(result.removed?"Sign-in disconnected":"No connection found","Your password still works. Your scores are unchanged.",false);
     if(mode==="phone-request"){
       challenge=result.challenge;
       mode="phone-confirm";render();

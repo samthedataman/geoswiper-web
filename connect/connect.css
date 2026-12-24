@@ -1,0 +1,4 @@
+#choices{display:grid;gap:14px;justify-items:center;margin:22px 0}
+#google,#appleid-signin{max-width:100%;width:248px}
+#appleid-signin{height:44px}
+#progress{text-align:center;font-size:15px}

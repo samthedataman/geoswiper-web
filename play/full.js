@@ -39,6 +39,7 @@ function open(section,title) {
   panel.scrollTop=0;
 }
 panel.addEventListener("close",()=>{
+  signupChallenge=null;
   $("credentials").reset();
   $("backupCode").textContent="";
   $("copyStatus").textContent="";
@@ -50,23 +51,57 @@ panel.addEventListener("close",()=>{
 $("dismiss").onclick=()=>panel.close();
 const modes={
   "sign-in":["Log in","Use your private GeoSwiper username from Profile. Your public name can be different.","Log in"],
-  "create":["Save your player","Use one login on your phone and computer. Already playing on a phone? Save that guest in Profile first.","Create account"],
+  "create":["Save your player","Use one login on your phone and computer. Already playing on a phone? Save that guest in Profile first.","Email me a code"],
   "change-password":["Change password","Enter your private login and current password. You’ll sign in again on all devices.","Change password"],
   "reset-password":["Reset password","Enter your private login and the recovery code you saved. This signs you out on all devices.","Reset password"],
   "recovery-code":["Get a recovery code","Confirm your password. A new code replaces any earlier one.","Generate code"]
 };
 const form=$("credentials");
+let providerLoaded=false;
+function providerOptions(){
+  if(providerLoaded)return;
+  providerLoaded=true;
+  api("providers").then(({apple})=>{
+    if(apple){
+      $("providerLogin").textContent="Continue with Apple or Google";
+      $("connectLogin").textContent="Connect Apple or Google";
+    }
+  }).catch(()=>{providerLoaded=false;});
+}
+let signupChallenge=null;
+function signupStep(challenge) {
+  signupChallenge=challenge;
+  const sent=Boolean(challenge);
+  const input=form.elements.digits;
+  input.disabled=input.closest("label").hidden=$("resendSignup").hidden=!sent;
+  input.value="";
+  $("submit").textContent=sent?"Verify and save":"Email me a code";
+  $("explain").textContent=sent?"Check your inbox. Enter the eight digits within 10 minutes to save this guest.":modes.create[1];
+  if(sent)input.focus();
+}
+for(const input of [form.elements.username,form.elements.email]){
+  input.oninput=()=>{if(signupChallenge)signupStep(null);};
+}
+$("resendSignup").onclick=()=>{signupStep(null); form.requestSubmit();};
 async function emailOption(control) {
   const button=$(control);
   button.hidden=true;
   try {
     const {enabled,verified}=await api("email-status");
     if(control==="emailReset"&&accountMode!=="reset-password")return;
-    if(control==="emailSetup")button.textContent=verified?"Manage recovery email":"Set up recovery email";
+    if(control==="emailSetup"){
+      $("protect").hidden=verified||!enabled;
+      button.textContent="Manage recovery email";
+      button.hidden=!verified;
+      return;
+    }
+    if(control==="backupEmail"&&verified)return;
     button.hidden=!(enabled||(control==="emailSetup"&&verified));
   } catch { /* Code recovery stays available offline or during a rollout. */ }
 }
 function account(mode="sign-in") {
+  providerOptions();
+  $("providerLogin").hidden=mode!=="sign-in"||Boolean(player);
   if (player && mode==="sign-in") {
     $("record").textContent="Logged in · Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
     $("logout-error").textContent="";
@@ -74,6 +109,8 @@ function account(mode="sign-in") {
     open("user",player.name);
     return;
   }
+  signupChallenge=null;
+  $("resendSignup").hidden=true;
   accountMode=mode;
   const signup=mode==="create",reset=mode==="reset-password",password=mode==="change-password",login=mode==="sign-in";
   const [title,copy,submit]=modes[mode];
@@ -86,7 +123,7 @@ function account(mode="sign-in") {
   $("phoneReset").hidden=!reset;
   $("emailReset").hidden=true;
   if(reset)emailOption("emailReset");
-  for(const [name,visible] of Object.entries({password:!reset,code:reset,newPassword:password||reset,confirm:signup||password||reset})) {
+  for(const [name,visible] of Object.entries({email:signup,digits:false,password:!reset,code:reset,newPassword:password||reset,confirm:signup||password||reset})) {
     const field=form.elements[name];
     field.closest("label").hidden=field.disabled=!visible;
     field.value="";
@@ -135,12 +172,21 @@ form.onsubmit=async event=>{
     return;
   }
   delete fields.confirm;
-  const busy=value=>{for(const id of ["submit","change","forgot","dismiss"])$(id).disabled=value;};
+  const busy=value=>{for(const id of ["submit","change","forgot","dismiss","resendSignup"])$(id).disabled=value;};
   busy(true);
   $("error").textContent="";
   ++requestId;
   try {
     await accountReady;
+    if(mode==="create"){
+      if(!signupChallenge){
+        const original=fields.email;
+        const sent=await api("signup-code",{username:fields.username,email:original});
+        if(panel.open&&form.elements.email.value===original&&form.elements.username.value===fields.username)signupStep(sent.challenge);
+        return;
+      }
+      fields.challenge=signupChallenge;
+    }
     const result=await api(mode,fields);
     if(result.player)identity(result.player);
     if(result.signedOut)identity(null);
@@ -149,6 +195,7 @@ form.onsubmit=async event=>{
     else panel.close();
     if(result.player||result.signedOut)await reload();
   } catch(err) {
+    if(mode==="create"&&err.cause===409)signupStep(null);
     $("error").textContent=err.message;
     if(err.cause===409)await refresh();
   } finally { busy(false); }
