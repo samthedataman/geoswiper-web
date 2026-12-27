@@ -2,6 +2,7 @@ import {music,effect} from "./audio.js";
 import * as E from "./engine.mjs";
 import { raceLink, setupVersus } from "./multiplayer.js";
 const $ = id => document.getElementById(id);
+let savingGuest=null;
 let player=null,installEvent,accountMode="sign-in",requestId=0,accountReady,profile;
 async function api(path,body) {
   const controller=new AbortController();
@@ -50,20 +51,21 @@ panel.addEventListener("close",()=>{
 });
 $("dismiss").onclick=()=>panel.close();
 const modes={
-  "sign-in":["Log in","Use your private GeoSwiper username from Profile. Your public name can be different.","Log in"],
-  "create":["Save your player","Use one login on your phone and computer. Already playing on a phone? Save that guest in Profile first.","Email me a code"],
+  "sign-in":["Log in","Already have a GeoSwiper login? Use it below. You can connect Google or Apple in Profile when available.","Log in"],
+  "create":["Save your player","Keep this guest’s scores and friends. If your scores are on a phone, save that guest in Profile on the phone first.","Email me a code"],
   "change-password":["Change password","Enter your private login and current password. You’ll sign in again on all devices.","Change password"],
   "reset-password":["Reset password","Enter your private login and the recovery code you saved. This signs you out on all devices.","Reset password"],
   "recovery-code":["Get a recovery code","Confirm your password. A new code replaces any earlier one.","Generate code"]
 };
 const form=$("credentials");
-let providerLoaded=false;
+let providerLoaded=false,appleReady=false;
 function providerOptions(){
   if(providerLoaded)return;
   providerLoaded=true;
   api("providers").then(({apple})=>{
     if(apple){
-      $("providerLogin").textContent="Continue with Apple or Google";
+      appleReady=true;
+      $("providerApple").hidden=$("providerLogin").hidden;
       $("connectLogin").textContent="Connect Apple or Google";
     }
   }).catch(()=>{providerLoaded=false;});
@@ -101,17 +103,31 @@ async function emailOption(control) {
 }
 function account(mode="sign-in") {
   providerOptions();
-  $("providerLogin").hidden=mode!=="sign-in"||Boolean(player);
+  const showProvider=!player && !!profile?.id && (mode==="sign-in"||mode==="create");
+  const intent=mode==="create"||read(dailyKey(profile?.id,today()))?.answers?.length?"save":"continue";
+  $("providerLogin").hidden=!showProvider;
+  $("providerApple").hidden=!showProvider||!appleReady;
+  for(const [button,service] of [["providerLogin","google"],["providerApple","apple"]]){
+    $(button).href=showProvider?"/connect/#"+intent+"="+profile.id+"&provider="+service:"/connect/";
+  }
   if (player && mode==="sign-in") {
     $("record").textContent="Logged in · Five Streets best "+(player.best==null?"–":player.best+"/5")+"  ·  Solo rating "+player.rating;
+    if(player.connectedProviders?.length){
+      $("record").textContent+=" · Connected to "+player.connectedProviders.map(p=>p==="apple"?"Apple":"Google").join(" + ");
+    }
     $("logout-error").textContent="";
-    emailOption("emailSetup");
+    $("passwordOptions").hidden=!!player.providerOnly;
+    $("protect").hidden=true;
+    $("deleteProvider").hidden=!player.providerOnly;
+    $("deleteProvider").href="/connect/#delete="+player.id;
+    if(!player.providerOnly)emailOption("emailSetup");
     open("user",player.name);
     return;
   }
   signupChallenge=null;
   $("resendSignup").hidden=true;
   accountMode=mode;
+  savingGuest=mode==="create"?profile?.id:null;
   const signup=mode==="create",reset=mode==="reset-password",password=mode==="change-password",login=mode==="sign-in";
   const [title,copy,submit]=modes[mode];
   $("explain").textContent=copy;
@@ -132,12 +148,12 @@ function account(mode="sign-in") {
   form.elements.password.autocomplete=signup?"new-password":"current-password";
   $("submit").textContent=submit;
   $("forgot").hidden=!(login||password);
-  $("change").textContent=login?"Create an account":player?"Back to profile":"Back to log in";
+  $("change").textContent=login?"Save your player":player?"Back to profile":"Back to log in";
   $("error").textContent="";
   open("auth",title);
-  form.elements.username.focus({preventScroll:true});
+  if(!showProvider)form.elements.username.focus({preventScroll:true});
 }
-$("account").onclick=()=>account();
+$("account").onclick=async()=>{await accountReady;account();};
 $("change").onclick=()=>account(accountMode==="sign-in"?"create":"sign-in");
 $("forgot").onclick=()=>account("reset-password");
 $("managePassword").onclick=()=>account("change-password");
@@ -179,9 +195,13 @@ form.onsubmit=async event=>{
   try {
     await accountReady;
     if(mode==="create"){
+      if(!savingGuest || savingGuest!==profile?.id || player){
+        throw new Error("Reconnect to your original guest, then open Save your player again.");
+      }
+      fields.expectedGuest=savingGuest;
       if(!signupChallenge){
         const original=fields.email;
-        const sent=await api("signup-code",{username:fields.username,email:original});
+        const sent=await api("signup-code",{username:fields.username,email:original,expectedGuest:savingGuest});
         if(panel.open&&form.elements.email.value===original&&form.elements.username.value===fields.username)signupStep(sent.challenge);
         return;
       }
@@ -233,11 +253,11 @@ function rankRow(entry) {
   const score=document.createElement("b");
   score.textContent=entry.elo;
   row.append("#"+entry.rank,name,percent,score);
-  if(!entry.isYou){
+  if(!entry.isYou && entry.playerId){
     const raceButton=document.createElement("button");
-    raceButton.textContent="Race";raceButton.className="rankRace";
-    raceButton.setAttribute("aria-label","Find "+entry.name+" in Versus");
-    raceButton.onclick=()=>people(entry.name);
+    raceButton.textContent="View";raceButton.className="rankRace";
+    raceButton.setAttribute("aria-label","Add, chat or challenge "+entry.name);
+    raceButton.onclick=()=>people.profile(entry);
     row.append(raceButton);
   }
   return row;
@@ -247,7 +267,7 @@ $("board").onclick=async()=>{
   const rows=$("rows");
   rows.textContent="Loading ranks…";
   try {
-    const {entries,you}=await api("ranks");
+    const {entries,you}=await api("ranks?social=1");
     if (!panel.open || $("ranking").hidden) return;
     if (you && !entries.some(e=>e.isYou)) entries.unshift(you);
     rows.replaceChildren(...entries.map(rankRow));
@@ -310,7 +330,14 @@ function dayCard(){
 async function reload(){
   const day=today();
   profile=null;
-  try {profile={...await api("start",{day}),day};text("saved",player?"Signed in · "+player.name:"");}
+  try {
+    const expectedGuest=player?null:read("geoswiper-guest");
+    const next=await api("start",{day,expectedGuest});
+    if(expectedGuest&&next.id!==expectedGuest)throw new Error("Reconnect your original guest to keep playing.");
+    profile={...next,day};
+    store("geoswiper-guest",player?null:profile.id);
+    text("saved",player?"Signed in · "+player.name:"");
+  }
   catch(err){text("saved",navigator.onLine?err.message:"Offline · Try Five Streets");}
   dayCard();
 }
@@ -473,6 +500,10 @@ function answer(side){
   controls(false);clearInterval(tick);
   const left=g.casual?0:Math.max(0,Math.ceil((deadline-performance.now())/1000));
   if(!left&&!g.casual)side=null;
+  if(side&&!g.playSignal&&profile?.id){
+    g.playSignal=true;
+    api("here",{me:profile.id,playing:true}).catch(()=>{});
+  }
   g.choice=side;
   if(g.co){g.answered=round.n;g.co.answer(round.n,side);return;}
   const result=record(g,round,side,left);
@@ -615,6 +646,7 @@ function raceUpdate(g,u){
         card("Versus · "+g.match.opponent.name,({won:"You won!",lost:"Close one!",tie:"It’s a tie"})[result.result],
           result.you.score+" – "+result.rival.score+(rating?" · Rating "+rating.after+" ("+(rating.delta>=0?"+":"")+rating.delta+")":" · Unranked"));
         if(g.match.series)break;
+        if(g.match.opponent.id)action("Player options",()=>opponentActions(g));
         action("Share result",()=>share("GeoSwiper Versus · "+result.you.score+" – "+result.rival.score+". Can you beat me?",""));
       }else{
         const reason=u.reason?.kind??u.ending?.reason;
@@ -632,11 +664,21 @@ function raceUpdate(g,u){
       card("Best of 5 · "+g.match.opponent.name,done?({won:"Series won!",lost:"Series lost",tie:"Series tied",cancelled:"Series ended"})[s.result]:"Game "+s.game+" up next",
         "Games won · "+s.you+" – "+s.rival);
       const b=action(done?"Rematch":"Ready for next game",()=>{b.disabled=true;b.textContent="Waiting for your opponent…";done?co.rematch():co.nextGame();},true);
-      if(done)action("Back to play",goHome);break;
+      if(done){
+        if(g.match.opponent.id)action("Player options",()=>opponentActions(g));
+        action("Back to play",goHome);
+      }
+      break;
     }
   }
 }
-const people=setupVersus({$,api,badge,online,open,me:()=>profile.id,race,newCode});
+function opponentActions(g){
+  if(game!==g||g.racing)return;
+  const {id:playerId,name,platform}=g.match.opponent;
+  goHome();
+  void people.profile({playerId,name,platform});
+}
+const people=setupVersus({$,api,badge,online,open,me:()=>profile?.id,race,newCode});
 let bestOfFive=false;
 for(const id of ["single","bestOf"])$(id).onclick=()=>{
   bestOfFive=id==="bestOf";

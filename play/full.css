@@ -115,3 +115,20 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,#302d22 0%,#14
 .email-link{display:flex;align-items:center;justify-content:center;font-size:16px;min-height:46px;font-weight:800;color:var(--sun)}
 #emailReset{background:#ffce4917;border-radius:14px;border:1px solid #ffce4970;margin:0 0 16px}
 .email-link[hidden]{display:none}
+.email-link.provider{color:#171510;background:white;border-radius:14px;margin:12px 0;min-height:50px}
+#passwordOptions[hidden]{display:none}
+#deleteProvider{color:#ff9d90}
+.contact.personCard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:12px 0}
+.personCard>span{grid-column:1/-1;font-weight:800}
+.personCard button,#people .personCard button{min-height:44px;font-size:14px;padding:6px 2px;color:var(--sun)}
+.personCard button:last-child{background:#ffce4921}
+.personCard button:disabled{opacity:.66;color:#ece6da}
+#peopleError:not(:empty){position:sticky;top:0;z-index:1;background:#24221e;padding:10px;color:var(--sun)}
+#thread{display:flex;flex-direction:column;gap:8px;max-height:42dvh;overflow:auto;overflow-wrap:anywhere;padding:8px 0 16px}
+#thread>div{padding:10px 14px;border-radius:16px;max-width:88%;line-height:1.4;flex:none}
+.mine{align-self:flex-end;background:#ffce4926}
+.theirs{align-self:flex-start;background:#ffffff16}
+.theirs button{font-size:13px;padding:8px;color:#ffb2a0;margin-left:6px}
+#chatRules:not([hidden]){display:block;font-size:15px;line-height:1.45;margin-bottom:14px}
+#chatConsent{width:20px;min-height:20px;vertical-align:middle;accent-color:var(--sun)}
+#chatText{min-width:0;flex:1}

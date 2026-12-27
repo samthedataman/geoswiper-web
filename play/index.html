@@ -58,6 +58,7 @@
     <div class="line"><button class="primary" id="solo">Play solo</button><button class="ghost" id="casual">Casual · No timer</button></div>
   </section>
   <section class="tile versus">
+    <button class="primary" id="challengeAlert" hidden></button>
     <div class="eyebrow">Live · Web + iPhone + Android</div><h2>Versus</h2>
     <div class="length" role="group" aria-label="Public race length"><button id="single" aria-pressed="true">One game</button><button id="bestOf" aria-pressed="false">Best of 5</button></div>
     <div class="line"><button class="primary" id="find">Find a player</button><button class="ghost" id="versus">Play friends</button></div>
@@ -87,8 +88,9 @@
  <p class="eyebrow"><svg class="i"><use href="#screen"/></svg> GeoSwiper Web</p>
  <h2 id="heading">Log in</h2>
  <section id="auth" hidden>
+  <a class="email-link provider" id="providerLogin" href="/connect/" hidden>Continue with Google</a>
+  <a class="email-link provider" id="providerApple" href="/connect/" hidden>Continue with Apple</a>
   <p id="explain"></p>
-  <a class="email-link" id="providerLogin" href="/connect/" hidden>Continue with Google</a>
   <a class="email-link" hidden id="phoneReset" href="/account/#phone">Use my original phone</a>
   <a class="email-link" hidden id="emailReset" href="/account/">Email me a reset link</a>
   <form id="credentials" method="dialog">
@@ -111,7 +113,7 @@
   <p hidden id="lostCode">No code or verified email? Check Apple Passwords or Google Password Manager for GeoSwiper. <a href="/support/#login" target="_blank" rel="noopener">Get help</a></p>
   <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
  </section>
- <section id="user" hidden><a id="protect" class="email-link" href="/account/#setup" hidden>Protect your scores · Verify an email</a><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><div class="login-options"><a href="/connect/#link" class="email-link" id="connectLogin">Connect Google</a><a href="/account/#disconnect" class="email-link">Disconnect a sign-in</a><button id="managePassword">Change password</button><a class="email-link" id="emailSetup" href="/account/#setup" hidden>Set up recovery email</a><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="user" hidden><a id="protect" class="email-link" href="/account/#setup" hidden>Protect your scores · Verify an email</a><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><a id="deleteProvider" class="email-link" href="/play/" hidden>Delete account</a><div id="passwordOptions" class="login-options"><a href="/connect/#link" class="email-link" id="connectLogin">Connect Google</a><a href="/account/#disconnect" class="email-link">Disconnect a sign-in</a><button id="managePassword">Change password</button><a class="email-link" id="emailSetup" href="/account/#setup" hidden>Set up recovery email</a><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
  <section id="backup" hidden>
   <p id="backupStatus"></p>
   <p>Save this one-time code in your password manager. It can reset your password. Keep it private.</p>
@@ -123,6 +125,19 @@
  </section>
  <section id="ranking" hidden><p>Solo rating across GeoSwiper. Five Streets is unranked.</p><div id="rows" aria-live="polite"></div></section>
  <section id="instructions" hidden><p id="how"></p><p>Daily 10, solo and Versus need a connection. Open once online to download Five Streets for offline practice.</p></section>
+ <section id="playerProfile" hidden>
+  <div id="selectedPlayer"></div>
+  <p id="playerNotice" role="status"></p>
+ </section>
+ <section id="conversation" hidden>
+  <div id="thread" role="log" aria-label="Messages"></div>
+  <form id="chatForm">
+   <label id="chatRules"><input type="checkbox" id="chatConsent"> I agree to be kind and avoid abuse, links and contact details. Reports are reviewed and chat may be suspended.</label>
+   <div class="line"><input id="chatText" placeholder="Message" aria-label="Message" autocomplete="off" required><button class="primary" id="sendChat">Send</button></div>
+  </form>
+  <p role="status" id="chatNotice"></p>
+  <button class="ghost" type="button" id="chatBack">Player options</button>
+ </section>
  <section id="people" hidden>
   <div class="line"><label>Race length<select id="series"><option value="single">One game</option><option value="five">Best of 5</option></select></label><button class="primary" id="host">Create room</button></div>
   <form class="line" id="join"><input id="code" required placeholder="Room code" aria-label="Room code" maxlength="8" pattern="[a-fA-F0-9]{8}" autocomplete="off"><button class="ghost">Join</button></form>

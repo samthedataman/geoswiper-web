@@ -60,15 +60,20 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
   const series=()=>$("series").value==="five";
   const join=(invite,best=series())=>race({invite,series:best});
   let poll,typing,version=0,contacts,players,busy=false;
-  const error=e=>{$("peopleError").textContent=e.message;};
+  const error=e=>{
+    const target=active()?"peopleError":!$("conversation").hidden?"chatNotice":"playerNotice";
+    $(target).textContent=e.message;
+  };
   function row(parent,title,platform,actions){
     const line=document.createElement("div"),name=document.createElement("span");
     name.textContent=title;line.className="contact";
     if(platform)name.append(badge(platform));
     line.append(name);
+    if(parent!=="rooms")line.classList.add("personCard");
     for(const [label,fn] of actions){
       const b=document.createElement("button");
-      b.className="ghost";b.textContent=label;
+      b.className="ghost";b.textContent=label;b.disabled=!fn;
+      b.setAttribute("aria-label",label+" · "+title);
       b.onclick=async()=>{
         if(busy)return;
         busy=b.disabled=true;
@@ -78,7 +83,124 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
     }
     $(parent).append(line);
   }
-  const contact=(playerId,action,id)=>api("contact",{me:me(),playerId,action,id,...(action==="challenge"?{series:series()}:{})});
+  const contact=(playerId,action,id)=>api("contact",{me:me(),playerId,action,id,...(action==="challenge"?{series:series(),deferred:true}:{})});
+  let chatTimer,chatPlayer,chatOwner;
+  function stopChat(){
+    clearInterval(chatTimer);
+    chatPlayer=chatOwner=null;
+    $("thread").replaceChildren();
+    $("chatText").value="";
+    $("chatNotice").textContent="";
+    $("chatConsent").checked=false;
+  }
+  function playerButtons(p,allowChallenge=true){
+    const id=p.playerId;
+    const friend=contacts.friends.find(f=>f.playerId===id);
+    const request=contacts.inbox.find(e=>e.kind==="request"&&e.player.playerId===id);
+    const pending=contacts.sentRequests?.includes(id);
+    const add=async()=>{
+      await contact(id,request?"accept":"request",request?.id);
+      if(active())await refresh();
+      else if(panel.open&&!$("playerProfile").hidden)await profile(p);
+    };
+    const connection=friend?["Friends",null]:request?["Accept",add]:pending?["Requested",null]:["Add friend",add];
+    const chat=()=>{
+      if(!contacts.chat?.enabled)throw new Error("Chat is currently unavailable.");
+      if(!friend)throw new Error(request?"Accept the request to chat.":pending?"Chat opens when they accept your request.":"Add them as a friend first. Chat opens when they accept.");
+      return conversation(friend);
+    };
+    const buttons=[connection,["Chat",chat]];
+    if(allowChallenge)buttons.push(["Challenge",async()=>{
+      const {code,deferred,reused}=await contact(id,"challenge");
+      if(!panel.open)return;
+      if(deferred){
+        $(active()?"peopleError":"playerNotice").textContent=reused?"Challenge already sent":"Challenge sent · Keep playing. Watch for their reply in Versus.";
+      } else if(code)join({host:true,code});
+    }]);
+    return buttons;
+  }
+  async function profile(p){
+    if(!await online()||p.test||!p.playerId||p.playerId===me())return;
+    clearInterval(poll);stopChat();
+    open("playerProfile","Player options");
+    $("selectedPlayer").replaceChildren();
+    $("playerNotice").textContent="Loading…";
+    const v=++version;
+    try{
+      const info=await api("friends");
+      if(v!==version||!panel.open)return;
+      contacts=info;
+      row("selectedPlayer",p.name+(p.percentRight==null?"":" · "+p.percentRight+"%"),p.platform,playerButtons(p));
+      $("playerNotice").textContent="Worldwide · Easy · Unranked · "+(series()?"Best of 5":"One race");
+    }catch(e){error(e);}
+  }
+  async function conversation(p){
+    clearInterval(poll);stopChat();
+    const owner=chatOwner=me();
+    chatPlayer=p;
+    const current=()=>panel.open&&chatPlayer===p&&chatOwner===owner&&me()===owner;
+    const path="chat/"+p.playerId;
+    open("conversation",p.name);
+    $("chatBack").onclick=()=>profile(p);
+    const consent=$("chatConsent"),field=$("chatText");
+    $("chatRules").hidden=contacts.chat.agreed;
+    consent.required=!contacts.chat.agreed;
+    field.maxLength=contacts.chat.maxLength;
+    $("chatForm").hidden=true;
+    let loading=false,last;
+    const update=async()=>{
+      if(!current()||document.hidden||loading)return;
+      loading=true;
+      try{
+        const {messages,friend}=await api(path);
+        if(!current())return;
+        const disabled=friend.chatOff||!contacts.chat.on||contacts.chat.barred;
+        $("chatForm").hidden=disabled;
+        if(disabled)$("chatNotice").textContent="Chat is turned off for this conversation.";
+        const stamp=messages.map(m=>m.id).join();
+        if(stamp===last)return;
+        last=stamp;
+        const thread=$("thread");
+        const follow=thread.scrollTop+thread.clientHeight>=thread.scrollHeight-24;
+        thread.replaceChildren();
+        if(!messages.length)thread.textContent="Say hello to "+p.name+".";
+        for(const m of messages){
+          const line=document.createElement("div");
+          line.className=m.mine?"mine":"theirs";
+          line.textContent=(m.mine?"You":p.name)+" · "+(m.kind==="challenge"?"Race challenge":m.text);
+          if(!m.mine&&m.kind==="text"){
+            const report=document.createElement("button");
+            report.type="button";report.textContent="Report";
+            report.onclick=async()=>{
+              if(!current()||!confirm("Report this message for review?"))return;
+              try{await api("chat/report",{messageId:m.id,me:owner});report.disabled=true;report.textContent="Reported";}
+              catch(e){if(current())error(e);}
+            };
+            line.append(report);
+          }
+          thread.append(line);
+        }
+        if(follow)thread.scrollTop=thread.scrollHeight;
+      }catch(e){
+        if(current()){error(e);$("chatForm").hidden=true;if(e.cause===404)$("thread").replaceChildren();}
+      }finally{loading=false;}
+    };
+    $("chatForm").onsubmit=async e=>{
+      e.preventDefault();
+      if(!current()||!field.value.trim()||$("sendChat").disabled)return;
+      field.disabled=$("sendChat").disabled=true;
+      try{
+        await api(path,{me:owner,text:field.value.trim(),agreed:consent.checked});
+        if(!current())return;
+        field.value="";$("chatNotice").textContent="";
+        contacts.chat.agreed=true;consent.required=false;$("chatRules").hidden=true;
+        await update();
+      }catch(e){if(current())error(e);}
+      finally{field.disabled=$("sendChat").disabled=false;}
+    };
+    chatTimer=setInterval(update,5500);
+    await update();
+  }
   async function list(){
     const query=$("search").value.trim(),v=++version;
     try{
@@ -90,14 +212,8 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
       for(const p of items){
         if(seen.has(p.playerId))continue;
         seen.add(p.playerId);
-        const buttons=[];
-        if(!friends.has(p.playerId)&&!contacts.sentRequests.includes(p.playerId)){
-          buttons.push(["Add",async()=>{await contact(p.playerId,"request");contacts.sentRequests.push(p.playerId);list();}]);
-        }
-        buttons.push(["Race",async()=>{
-          const {code}=await contact(p.playerId,"challenge");
-          if(active()&&code)join({host:true,code});
-        }]);
+        if(p.test||p.playerId===me())continue;
+        const buttons=playerButtons(p);
         const here=p.online||players.online.some(o=>o.playerId===p.playerId);
         row("players",p.name+(p.percentRight==null?"":" · "+p.percentRight+"%")+(here?" · Online":friends.has(p.playerId)?" · Friend":query?"":" · Recent"),p.platform,buttons);
       }
@@ -120,13 +236,15 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
       for(const entry of inbox.inbox){
         const p=entry.player;
         if(entry.challenge){
-          const {code,series}=entry.challenge;
-          row("incoming",p.name+" challenged you",p.platform,[["Play",()=>join({host:false,code},series)]]);
+          const {code,series,host=false}=entry.challenge;
+          row("incoming",p.name+(host?" accepted · Ready to race":" challenged you"),p.platform,[...playerButtons(p,false),["Join race",()=>join({host,code},series)]]);
         }else if(entry.kind==="request"){
-          row("incoming",p.name+" · Friend request",p.platform,[["Accept",async()=>{await contact(p.playerId,"accept",entry.id);await refresh();}]]);
+          row("incoming",p.name+" · Friend request",p.platform,playerButtons(p));
+        }else if(entry.kind==="poke"){
+          row("incoming",p.name+" poked you",p.platform,playerButtons(p));
         }
       }
-      if(!$("search").value||!$("players").childElementCount)await list();
+      await list();
     }catch(e){error(e);}
   }
   $("search").oninput=()=>{clearTimeout(typing);version++;typing=setTimeout(()=>{if(contacts&&players)list();},300);};
@@ -142,6 +260,29 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
     refresh();poll=setInterval(refresh,9000);
   };
   $("versus").onclick=()=>showPeople();
-  panel.addEventListener("close",()=>{version++;clearInterval(poll);clearTimeout(typing);});
+  async function lobbyChallenges(){
+    if(document.hidden||panel.open||$("lobby").hidden||!me())return;
+    const id=me();
+    try{
+      const {inbox}=await api("friends");
+      if(document.hidden||panel.open||$("lobby").hidden||id!==me())return;
+      const item=inbox?.find(e=>e.challenge?.host)??inbox?.find(e=>e.challenge);
+      const button=$("challengeAlert");
+      button.hidden=!item;
+      if(item){
+        button.textContent=item.player.name+(item.challenge.host?" accepted · Join race":" challenged you · Join race");
+        button.onclick=()=>{
+          if(id===me()&&(!item.challenge.expiresAt||Date.parse(item.challenge.expiresAt)>Date.now()))
+            join({host:!!item.challenge.host,code:item.challenge.code},item.challenge.series);
+          else void lobbyChallenges();
+        };
+      }
+    }catch{$("challengeAlert").hidden=true;}
+  }
+  setInterval(lobbyChallenges,10000);
+  document.addEventListener("visibilitychange",lobbyChallenges);
+  panel.addEventListener("close",lobbyChallenges);
+  panel.addEventListener("close",()=>{version++;clearInterval(poll);clearTimeout(typing);stopChat();$("selectedPlayer").replaceChildren();});
+  showPeople.profile=profile;
   return showPeople;
 }

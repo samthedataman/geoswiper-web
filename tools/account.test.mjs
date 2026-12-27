@@ -123,3 +123,56 @@ test("guest recovery keeps the guest out of the password step and binds confirma
   assert.deepEqual(calls[1],["/api/browser/phone-confirm",{username:"saved_player",challenge:"browser-bound",digits:"12345678"}]);
   assert.deepEqual(visible(),["username","newPassword","confirm"]);
 });
+
+test("Apple web and phone callbacks stay with the original guest and sign-in request", async () => {
+  const playerId="11111111-1111-4111-8111-111111111111", nonce="a".repeat(64), grant="b".repeat(64);
+  for (const mode of ["save","mobile","unconfigured"]) {
+    const mobile=mode==="mobile", calls=[], events={}, nodes={}, loaded=[];
+    const get=id=>nodes[id]??={hidden:true};
+    let options, destination;
+    const context={
+      AbortSignal,
+      document:{
+        getElementById:get,createElement:()=>({}),head:{append(script){loaded.push(script.src);script.onload();}},
+        addEventListener(name,handler){events[name]=handler;}
+      },
+      window:{addEventListener(){}},history:{replaceState(){}},
+      location:{hash:(mobile?"#mobile="+nonce:"#save="+playerId)+"&provider=apple",
+        pathname:"/connect/",replace(url){destination=url;}},
+      AppleID:{auth:{init(config){options=config;}}},
+      async fetch(url,req) {
+        const name=url.split("/").pop();
+        calls.push([name,req.body && JSON.parse(req.body)]);
+        const body={
+          providers:{apple:mode==="unconfigured"?null:"example.web", google:"test"},
+          "provider-begin":{nonce},"provider-verify":{mobile,action:"save",grant},"provider-finish":{}
+        }[name];
+        return {ok:true,json:async()=>body};
+      }
+    };
+    await runInNewContext(read("connect/connect.js"),context);
+    if(mode==="unconfigured"){
+      assert.equal(loaded.length,0);
+      assert.match(get("error").textContent,/couldn’t load/i);
+      continue;
+    }
+    assert.equal(options.redirectURI,"https://geoswiper.com/connect/");
+    assert.equal(options.state,nonce);
+    assert.equal(options.nonce,nonce);
+    const authorize=state=>events.AppleIDSignInOnSuccess({detail:{authorization:{state,id_token:"test-only"}}});
+    authorize("different-request");
+    assert.equal(calls.some(([path])=>path==="provider-verify"),false);
+    authorize(nonce);
+    await new Promise(done=>setImmediate(done));
+    assert.equal(calls.find(([path])=>path==="provider-verify")[1].provider,"apple");
+    if(mobile){
+      assert.deepEqual(calls.map(([name])=>name),["providers","provider-verify"]);
+      assert.equal(get("return").href,"geoswipe://signin/"+grant);
+      assert.equal(destination,undefined);
+    }else{
+      assert.deepEqual(calls[1],["provider-begin",{action:"save",playerId}]);
+      assert.deepEqual(calls.at(-1),["provider-finish",{grant,confirmDelete:false}]);
+      assert.equal(destination,"/play/");
+    }
+  }
+});

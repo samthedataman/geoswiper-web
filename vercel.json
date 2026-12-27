@@ -3,6 +3,10 @@
     {
       "source": "/api/browser/:action(me|sign-in|create|change-password|reset-password|recovery-code|providers|provider-begin|provider-verify|provider-finish|provider-remove|signup-code|phone-request|phone-confirm|email-status|email-enroll|email-verify|email-remove|email-request|logout|ranks|game|start|daily|solo|pass|rooms|active|here|friends|search|contact)",
       "destination": "https://geoswipe-app.onrender.com/api/browser/:action"
+    },
+    {
+      "source": "/api/browser/chat/:recipient(report|[a-fA-F0-9-]{36})",
+      "destination": "https://geoswipe-app.onrender.com/api/browser/chat/:recipient"
     }
   ],
   "headers": [
