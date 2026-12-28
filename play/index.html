@@ -43,6 +43,14 @@
  <a class="leave" href="/" aria-label="Exit game"><svg class="i"><use href="#close"/></svg></a>
 </header>
 <main id="lobby">
+  <aside id="challengeTray" aria-label="Race invitation" hidden>
+    <details open>
+      <summary><span id="challengeName" aria-live="polite"></span></summary>
+      <span id="challengeDetail" role="status"></span>
+      <button type="button" class="primary" id="challengeAlert">Accept &amp; play</button>
+    </details>
+    <button type="button" id="challengeHide" aria-label="Hide invitation until I open Versus">×</button>
+  </aside>
   <section id="dayCard">
     <div class="eyebrow"><span id="date"></span><span id="streak" hidden></span></div>
     <h1>Daily <em>10</em></h1>
@@ -58,7 +66,6 @@
     <div class="line"><button class="primary" id="solo">Play solo</button><button class="ghost" id="casual">Casual · No timer</button></div>
   </section>
   <section class="tile versus">
-    <button class="primary" id="challengeAlert" hidden></button>
     <div class="eyebrow">Live · Web + iPhone + Android</div><h2>Versus</h2>
     <div class="length" role="group" aria-label="Public race length"><button id="single" aria-pressed="true">One game</button><button id="bestOf" aria-pressed="false">Best of 5</button></div>
     <div class="line"><button class="primary" id="find">Find a player</button><button class="ghost" id="versus">Play friends</button></div>

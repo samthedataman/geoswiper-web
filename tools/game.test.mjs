@@ -75,3 +75,32 @@ test("a refused upgrade retries once with a fresh pass, cancellation stops the r
   assert.deepEqual(opened,["pass.1","pass.2","pass.3"]);
   assert.deepEqual(events,["disconnected"]);
 });
+
+test("a challenge tray rechecks owner, peer, invitation and expiry and prioritizes ready hosts", async()=>{
+  const {currentInvitation}=await import("../play/multiplayer.js");
+  const now=Date.now();
+  function row(id,host=false){
+    return {id,kind:"challenge",player:{playerId:"friend"},
+      challenge:{id,host,code:"ABC12345",at:new Date(now).toISOString(),expiresAt:new Date(now+60000).toISOString()}};
+  }
+  const one=row("1"),two=row("2",true);
+  const list={me:{playerId:"me"},inbox:[one,two]};
+  assert.equal(currentInvitation(list,"me"),two);
+  assert.equal(currentInvitation(list,"me",null,new Set(["2"])),one);
+  assert.equal(currentInvitation(list,"me",one),one);
+  assert.equal(currentInvitation(list,"other",one),undefined);
+  assert.equal(currentInvitation(list,"me",row("old")),undefined);
+  assert.equal(currentInvitation(list,"me",{...one,player:{playerId:"other"}}),undefined);
+  assert.equal(currentInvitation(list,"me",one,new Set(),now+60000),undefined);
+  assert.equal(currentInvitation({...list,inbox:[{...one,challenge:{...one.challenge,code:"invalid"}}]},"me"),undefined);
+});
+
+test("only suggest other current human players, respect dismissals",async()=>{
+  const {onlineSuggestion}=await import("../play/multiplayer.js");
+  const people={online:[{playerId:"self"},{playerId:"bot",test:true},{playerId:"a"},{playerId:"b"}],recent:[{playerId:"c"}]};
+  const hidden=new Set(["online:a"]);
+  assert.equal(onlineSuggestion(people,"self",hidden).playerId,"b");
+  hidden.add("online:b");
+  assert.equal(onlineSuggestion(people,"self",hidden),undefined);
+  assert.equal(onlineSuggestion(people,null,new Set()),undefined);
+});

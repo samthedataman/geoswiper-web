@@ -54,6 +54,26 @@ export function raceLink(api,origin,playerId){
   };
   return link;
 }
+function openInvitation(invite,now){
+  if(!invite?.id || !/^[A-F0-9]{8}$/.test(invite.code))return false;
+  const end=invite.expiresAt?Date.parse(invite.expiresAt):Date.parse(invite.at)+120000;
+  return end>now;
+}
+
+// Never substitute a newer room for a stale tap, even from the same player.
+export function currentInvitation(list,owner,target,hidden=new Set(),now=Date.now()){
+  if(!owner||list?.me?.playerId!==owner)return;
+  const pending=(list.inbox??[]).filter(row=>row.kind==="challenge"&&row.player?.playerId&&
+    row.id===row.challenge?.id&&openInvitation(row.challenge,now)&&!hidden.has(row.id));
+  if(target)return pending.find(row=>row.id===target.id&&row.player.playerId===target.player.playerId);
+  return pending.find(row=>row.challenge.host)??pending[0];
+}
+
+export function onlineSuggestion(people,owner,hidden){
+  if(!owner)return;
+  return people?.online?.find(p=>p.playerId&&p.playerId!==owner&&!p.test&&!hidden.has("online:"+p.playerId));
+}
+
 export function setupVersus({$,api,badge,online,open,me,race,newCode}){
   const panel=$("panel");
   const active=()=>panel.open&&!$("people").hidden;
@@ -83,7 +103,7 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
     }
     $(parent).append(line);
   }
-  const contact=(playerId,action,id)=>api("contact",{me:me(),playerId,action,id,...(action==="challenge"?{series:series(),deferred:true}:{})});
+  const contact=(playerId,action,id)=>api("contact",{me:me(),playerId,action,id,...(action==="challenge"?{series:series(),deferred:true,matchExisting:true}:{})});
   let chatTimer,chatPlayer,chatOwner;
   function stopChat(){
     clearInterval(chatTimer);
@@ -111,8 +131,14 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
     };
     const buttons=[connection,["Chat",chat]];
     if(allowChallenge)buttons.push(["Challenge",async()=>{
-      const {code,deferred,reused}=await contact(id,"challenge");
-      if(!panel.open)return;
+      const owner=me(),page=version;
+      const {code,deferred,reused,join:existing}=await contact(id,"challenge");
+      if(!panel.open||owner!==me())return;
+      if(existing){
+        if(page===version&&openInvitation(existing,Date.now()))join({host:!!existing.host,code:existing.code},existing.series);
+        else if(active())void refresh();
+        return;
+      }
       if(deferred){
         $(active()?"peopleError":"playerNotice").textContent=reused?"Challenge already sent":"Challenge sent · Keep playing. Watch for their reply in Versus.";
       } else if(code)join({host:true,code});
@@ -236,8 +262,8 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
       for(const entry of inbox.inbox){
         const p=entry.player;
         if(entry.challenge){
-          const {code,series,host=false}=entry.challenge;
-          row("incoming",p.name+(host?" accepted · Ready to race":" challenged you"),p.platform,[...playerButtons(p,false),["Join race",()=>join({host,code},series)]]);
+          const {host=false}=entry.challenge, owner=me();
+          row("incoming",p.name+(host?" accepted · Ready to race":" challenged you"),p.platform,[...playerButtons(p,false),["Join race",()=>verifyAndJoin(entry,owner,active)]]);
         }else if(entry.kind==="request"){
           row("incoming",p.name+" · Friend request",p.platform,playerButtons(p));
         }else if(entry.kind==="poke"){
@@ -260,26 +286,87 @@ export function setupVersus({$,api,badge,online,open,me,race,newCode}){
     refresh();poll=setInterval(refresh,9000);
   };
   $("versus").onclick=()=>showPeople();
-  async function lobbyChallenges(){
-    if(document.hidden||panel.open||$("lobby").hidden||!me())return;
-    const id=me();
+  const tray=$("challengeTray"),button=$("challengeAlert"),hidden=new Set();
+  let current,owner,revision=0,joining=false,heartbeat=0;
+  const dismissedPlayers=new Set();
+  const inLobby=()=>!document.hidden&&!panel.open&&!$("lobby").hidden;
+  async function verifyAndJoin(item,id,visible){
+    if(joining||!item||id!==me()||!visible())return;
+    joining=button.disabled=true;
     try{
-      const {inbox}=await api("friends");
-      if(document.hidden||panel.open||$("lobby").hidden||id!==me())return;
-      const item=inbox?.find(e=>e.challenge?.host)??inbox?.find(e=>e.challenge);
-      const button=$("challengeAlert");
-      button.hidden=!item;
-      if(item){
-        button.textContent=item.player.name+(item.challenge.host?" accepted · Join race":" challenged you · Join race");
-        button.onclick=()=>{
-          if(id===me()&&(!item.challenge.expiresAt||Date.parse(item.challenge.expiresAt)>Date.now()))
-            join({host:!!item.challenge.host,code:item.challenge.code},item.challenge.series);
-          else void lobbyChallenges();
-        };
-      }
-    }catch{$("challengeAlert").hidden=true;}
+      const latest=currentInvitation(await api("friends"),id,item);
+      if(id!==me()||!visible())return;
+      if(!latest)throw new Error("This invite has ended. Open Versus to challenge them again.");
+      const {host,code,series}=latest.challenge;
+      tray.hidden=true;
+      await join({host:!!host,code},series);
+    }finally{joining=button.disabled=false;}
   }
-  setInterval(lobbyChallenges,10000);
+  async function lobbyChallenges(){
+    if(joining)return;
+    if(!inLobby()||!me()){tray.hidden=true;return;}
+    const id=me(),tick=++revision;
+    if(owner!==id){
+      tray.hidden=true;hidden.clear();dismissedPlayers.clear();owner=id;current=null;heartbeat=0;
+    }
+    if(Date.now()-heartbeat>=60000){
+      heartbeat=Date.now();void api("here",{me:id}).catch(()=>{});
+    }
+    try{
+      const list=await api("friends");
+      if(joining||tick!==revision||!inLobby()||id!==me())return;
+      const item=currentInvitation(list,id,null,hidden);
+      if(!item){
+        if(list?.me?.playerId!==id){tray.hidden=true;current=null;return;}
+        const people=await api("active?page=1");
+        if(joining||tick!==revision||!inLobby()||id!==me())return;
+        const present=new Set(people.online.map(p=>"online:"+p.playerId));
+        for(const key of dismissedPlayers)if(!present.has(key))dismissedPlayers.delete(key);
+        const player=onlineSuggestion(people,id,dismissedPlayers);
+        if(!player){tray.hidden=true;current=null;return;}
+        const key="online:"+player.playerId;
+        if(current?.id!==key)tray.querySelector("details").open=true;
+        current={id:key,player};
+        $("challengeName").textContent=player.name+" is online";
+        $("challengeDetail").textContent="Worldwide · Easy · One race";
+        button.disabled=false;button.textContent="Challenge now";tray.hidden=false;return;
+      }
+      if(item.id!==current?.id)tray.querySelector("details").open=true;
+      current=item;
+      const {host,series}=item.challenge;
+      $("challengeName").textContent=item.player.name+(host?" is ready!":" challenged you!");
+      $("challengeDetail").textContent="Worldwide · Easy · "+(series?"Best of 5":"One race");
+      button.disabled=false;button.textContent=host?"Join now":"Accept & play";
+      tray.hidden=false;
+    }catch{if(tick===revision)tray.hidden=true;}
+  }
+  button.onclick=async()=>{
+    if(!current||joining||owner!==me()||!inLobby())return;
+    const target=current,id=owner;
+    try{
+      if(target.challenge)return await verifyAndJoin(target,id,inLobby);
+      joining=button.disabled=true;
+      const result=await api("contact",{me:id,playerId:target.player.playerId,action:"challenge",series:false,deferred:true,matchExisting:true});
+      if(id!==me()||!inLobby())return;
+      if(result.join){
+        if(!openInvitation(result.join,Date.now()))throw new Error("That race has ended.");
+        tray.hidden=true;await join({host:!!result.join.host,code:result.join.code},result.join.series);return;
+      }
+      if(!result.deferred&&result.code){tray.hidden=true;await join({host:true,code:result.code},false);return;}
+      dismissedPlayers.add(target.id);
+      $("challengeName").textContent="Challenge sent to "+target.player.name;
+      $("challengeDetail").textContent="Keep playing while you wait for a reply.";
+      button.textContent="Sent";
+    }catch(e){
+      if(id===me()&&inLobby())$("challengeDetail").textContent=e.message;
+    }finally{joining=false;button.disabled=dismissedPlayers.has(target.id);}
+  };
+  $("challengeHide").onclick=()=>{
+    if(joining||!current)return;
+    (current.challenge?hidden:dismissedPlayers).add(current.id);tray.hidden=true;void lobbyChallenges();
+  };
+  void lobbyChallenges();
+  setInterval(lobbyChallenges,6000);
   document.addEventListener("visibilitychange",lobbyChallenges);
   panel.addEventListener("close",lobbyChallenges);
   panel.addEventListener("close",()=>{version++;clearInterval(poll);clearTimeout(typing);stopChat();$("selectedPlayer").replaceChildren();});

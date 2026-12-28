@@ -587,6 +587,54 @@ function raceClock(){
   if(!visible||scene.watch||game.answered===round.n)return;
   controls(true);startTimer(game.clock.end-performance.now());
 }
+// Local practice only. The coordinator stays connected and owns the handoff.
+function queueWarmup(g){
+  const streets=[["rouen","France"],["tokyo","Japan"],["gaithersburg","USA"],["carquin","Peru"],["quebec-city","Canada"],["simons-town","South Africa"]];
+  const box=document.createElement("section");
+  box.id="queueWarmup";
+  const status=document.createElement("strong"),photo=new Image(),credits=document.createElement("a");
+  status.setAttribute("aria-live","polite");
+  credits.textContent="Photo credits";credits.href="/credits/";credits.target="_blank";credits.rel="noopener";
+  photo.alt="Which country is this street in?";
+  const buttons=[0,1].map(()=>document.createElement("button"));
+  let index=Math.floor(Math.random()*streets.length),correct=0,total=0;
+  const active=()=>g===game&&box.isConnected;
+  function deal(){
+    if(!active())return;
+    const [key,answer]=streets[index];
+    const other=streets[(index+1+Math.floor(Math.random()*(streets.length-1)))%streets.length][1];
+    const options=Math.random()<.5?[answer,other]:[other,answer];
+    status.textContent="Solo warm-up · "+correct+"/"+total+" · Still searching…";
+    buttons.forEach((b,i)=>{
+      b.disabled=true;b.className="primary";b.textContent=options[i];
+      b.onclick=()=>{
+        if(!active()||b.disabled)return;
+        buttons.forEach(btn=>btn.disabled=true);
+        const win=options[i]===answer;
+        total++;if(win)correct++;
+        status.textContent=(win?"Correct! ":"It’s "+answer+" · ")+correct+"/"+total;
+        index=(index+1)%streets.length;
+        setTimeout(deal,850);
+      };
+    });
+    photo.onload=()=>{if(active())buttons.forEach(b=>b.disabled=false);};
+    photo.onerror=()=>{
+      if(!active())return;
+      status.textContent="Photo unavailable · No score lost";
+      buttons[0].textContent="Skip photo";buttons[0].disabled=false;
+      buttons[0].onclick=()=>{index=(index+1)%streets.length;deal();};
+    };
+    photo.src="/assets/panos/"+key+"-wide.webp";
+  }
+  const start=action("Play solo while you wait",()=>{
+    if(g!==game||!start.isConnected)return;
+    start.replaceWith(box);
+    box.append(status,photo,...buttons,credits);
+    deal();
+  },true);
+  start.id="startWarmup";
+  start.title="Unranked · Your race starts automatically";
+}
 async function race(options={}){
   if(!await online()||game)return;
   panel.close();
@@ -597,6 +645,7 @@ async function race(options={}){
     invite?.host?"Waiting for a friend. Share this link or give them the code to enter in Versus.":
     invite?"Joining your friend…":category+" · "+level+" · Web, iPhone and Android");
   if(invite?.host)action("Share room link",()=>share("Race me in GeoSwiper! Enter "+invite.code+" in Versus or join here.","#room="+invite.code+(series?"&series=5":"")),true);
+  queueWarmup(g);
   action("Cancel",goHome);
   co.onUpdate=u=>{if(g===game)raceUpdate(g,u);};
   co.search(invite?"worldwide":category,invite?"easy":level,false,invite,{on:true,bestOf5:series});
@@ -604,9 +653,9 @@ async function race(options={}){
 function raceUpdate(g,u){
   const co=g.co;
   switch(u.type){
-    case "offer":co.confirm(u.offer.offerId);break;
+    case "offer":card("Versus","Player found!","Connecting to your opponent…");co.confirm(u.offer.offerId);break;
     case "offerClosed":case "rivalLeftBeforeStart":
-      g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");action("Cancel",goHome);break;
+      g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");queueWarmup(g);action("Cancel",goHome);break;
     case "matched":
       Object.assign(g,{match:u.match,racing:true,rivalOut:false,points:0,rival:0,clock:null,answered:null});
       card("Versus","You vs "+u.match.opponent.name,"Get ready · The race starts automatically.");break;
