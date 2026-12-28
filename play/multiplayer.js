@@ -11,11 +11,13 @@ export function raceLink(api,origin,playerId){
       if(timer&&!ready)return;
       link.close();
       const mine=epoch;
-      const lost=()=>{
+      // `status`: the website refused the pass itself (401: not this player,
+      // 429, 503). A browser is never shown why a socket was refused.
+      const lost=status=>{
         if(mine!==epoch)return;
-        link.close();link.onSignal?.({kind:"disconnected"});
+        link.close();link.onSignal?.({kind:"disconnected",...(Number.isInteger(status)?{status}:{})});
       };
-      timer=setTimeout(lost,11000);
+      timer=setTimeout(()=>lost(),11000);
       try{
         const {pass}=await api("pass",{playerId});
         if(mine!==epoch)return;
@@ -43,7 +45,7 @@ export function raceLink(api,origin,playerId){
             },400);
           }else lost();
         };
-      }catch{lost();}
+      }catch(err){lost(err?.cause);}
     },
     send(command){
       if(ready&&socket?.readyState===1)socket.send(encodeRaceCommand(command));

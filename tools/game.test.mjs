@@ -4,6 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
+import {readFileSync} from "node:fs";
 import * as engine from "../play/engine.mjs";
 
 test("all five decks and four levels use full mobile rounds",()=>{
@@ -48,6 +49,20 @@ test("the shared server awards 10 for all ten generated Daily answers across 60 
     const data={cards:10,answers,endReason:"cap",attemptId:crypto.randomUUID()};
     assert.equal(dailyResult(plan.dailyDay,data,+date).score,10);
   }
+});
+
+test("the race engine says reload and stuck, and reads a card dealt again",()=>{
+  assert.equal(engine.encodeRaceCommand({type:"join",category:"worldwide",level:"medium",phrases:false}),
+    '{"category":"worldwide","level":"medium","phrases":false,"reload":true,"type":"join","v":3}');
+  // Only for a server that refused the word: the search goes on as the released apps ask.
+  assert.equal(engine.encodeRaceCommand({type:"join",category:"worldwide",level:"medium",phrases:false,reload:false}),
+    '{"category":"worldwide","level":"medium","phrases":false,"type":"join","v":3}');
+  assert.equal(engine.encodeRaceCommand({type:"stuck",matchId:"m",n:2}),'{"matchId":"m","n":2,"type":"stuck"}');
+  const card={type:"card",matchId:"m",seq:3,n:2,mode:"country",left:"France",right:"Japan",panoId:"p",timerMs:20000};
+  assert.equal("redeal" in engine.decodeRaceEvent(JSON.stringify(card)).body.card,false);
+  assert.equal(engine.decodeRaceEvent(JSON.stringify({...card,redeal:1})).body.card.redeal,true);
+  assert.deepEqual(engine.decodeRaceEvent('{"type":"offer_closed","offerId":"o","reason":"rival_declined","requeued":true}'),
+    {type:"offer_closed",offerId:"o",reason:"rival_declined",requeued:true});
 });
 
 test("a refused upgrade retries once with a fresh pass, cancellation stops the retry",async t=>{
@@ -103,4 +118,23 @@ test("only suggest other current human players, respect dismissals",async()=>{
   hidden.add("online:b");
   assert.equal(onlineSuggestion(people,"self",hidden),undefined);
   assert.equal(onlineSuggestion(people,null,new Set()),undefined);
+});
+test("a street known to be gone is never asked for while its city has another",()=>{
+  const dead=new Set(JSON.parse(readFileSync(new URL("./dead-streets.json",import.meta.url),"utf8")).dead);
+  assert.ok(dead.size>500);
+  let swapped=0, kept=0;
+  for(const category of ["worldwide","countries","cities","continents","usStates"]){
+    const plan=engine.createGameSession(new Date(2026,11,28),category,undefined,{level:"medium"});
+    for(const r of plan.rounds){
+      const all=engine.bundledPanoIds(r.sceneCityKey)||[], own=all[r.sceneVariant??0];
+      const shown=engine.shownPanoId(r.sceneCityKey,r.sceneVariant??0);
+      if(own===undefined){assert.equal(shown,null);continue;}
+      assert.ok(all.includes(shown));
+      if(!dead.has(own)){assert.equal(shown,own);kept++;}
+      else if(all.some(id=>!dead.has(id))){assert.ok(!dead.has(shown));swapped++;}
+      else assert.equal(shown,own);
+    }
+  }
+  assert.ok(kept>0);
+  for(const id of dead) assert.equal(typeof id,"string");
 });

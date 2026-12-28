@@ -21,9 +21,20 @@
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/play/game.css">
 <link rel="stylesheet" href="/play/full.css">
+<style>
+/* Buttons have no handlers until full.js and the engine have run. It removes .starting from body. */
+#starting{display:none}
+.starting .top button,.starting #lobby :is(.primary,.ghost,.length button){pointer-events:none;animation:starting 0s .4s forwards}
+.starting #starting{display:block;position:fixed;z-index:30;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0;padding:10px 16px;border-radius:13px;background:#393833;border:1px solid #ffffff26;font-weight:700;text-align:center;opacity:0;animation:started 0s 1s forwards}
+.starting #starting span{font-size:0;animation:stalled 0s 12s forwards}
+@keyframes starting{to{opacity:.5}}
+@keyframes started{to{opacity:1}}
+@keyframes stalled{to{font-size:1em}}
+</style>
+<noscript><style>#starting{display:none!important}</style></noscript>
 <script src="/play/full.js" type="module"></script>
 </head>
-<body>
+<body class="starting">
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
  <symbol id="ranks" viewBox="0 0 24 24"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 15v5m-5 1h10"/></symbol>
@@ -42,6 +53,7 @@
  <button id="account"><svg class="i" aria-label="Computer" role="img"><use href="#screen"/></svg><span id="who">Log in</span></button>
  <a class="leave" href="/" aria-label="Exit game"><svg class="i"><use href="#close"/></svg></a>
 </header>
+<p id="starting" role="status">Loading the game…<span> Still waiting? Check your connection, then reload this page.</span></p>
 <main id="lobby">
   <aside id="challengeTray" aria-label="Race invitation" hidden>
     <details open>

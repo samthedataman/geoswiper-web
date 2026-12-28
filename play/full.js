@@ -447,39 +447,73 @@ function draw(r,watch=false){
     b.querySelector(".flag").textContent=r.mode==="usState"?E.states[name]||"":iso?.length===2?
       String.fromCodePoint(...[...iso].map(x=>x.charCodeAt(0)+127397)):"";
   }
-  scene={id:race?r.panoId:E.bundledPanoIds(r.sceneCityKey)?.[r.sceneVariant??0]||"",pin:r.cityCoordinates,watch};
+  // A bundled street known to be gone is shown as another of the same city.
+  scene={id:race?r.panoId:E.shownPanoId(r.sceneCityKey,r.sceneVariant??0)||"",pin:r.cityCoordinates,watch};
   load();
 }
+// A street gets 12 s on a race card (the server waits 16 s from its latest
+// deal) and 15 s in Solo, Casual and the Daily. No clock runs before it shows,
+// and one that shows late is still played.
+const firstTry=6000,raceCap=12000,soloCap=15000;
+const capLeft=()=>(game.co?raceCap:soloCap)-(performance.now()-scene.began);
+function warm(){
+  if(frame)return;
+  frame=document.createElement("iframe");
+  frame.referrerPolicy="strict-origin";frame.title="Street View · Drag to explore";
+  frame.src=render+"/play-street";$("scene").prepend(frame);
+}
+function ask(reopen=false){
+  if(reopen){frame?.remove();frame=null;sdk=false;}
+  serial++;warm();
+  if(sdk)post("load",scene);
+}
 function load(){
-  clearTimeout(loading);
-  music(null);serial++;visible=false;controls(false);
+  music(null);visible=false;controls(false);
   $("shade").hidden=false;$("retry").hidden=true;
   text("message","Finding your street…");
-  if(!frame){
-    frame=document.createElement("iframe");
-    frame.referrerPolicy="strict-origin";frame.title="Street View · Drag to explore";
-    frame.src=render+"/play-street";$("scene").prepend(frame);
-  }
-  if(sdk)post("load",scene);
-  loading=setTimeout(failure,9500);
+  Object.assign(scene,{began:performance.now(),first:scene.id,again:false,reopened:false});
+  ask();
+  clearTimeout(loading);loading=setTimeout(failure,firstTry);
 }
-function failure(){
+// `reported`: the viewer said this street failed. Otherwise time has passed.
+function failure(reported=false){
   if(!scene||visible)return;
   clearTimeout(loading);
-  if(!game.co&&sdk&&scene.id){scene.id="";load();return;}
-  serial++;
-  text("message",game.co?"Street unavailable. Waiting for the server…":"Street unavailable. The clock is paused.");
-  $("retry").hidden=!!game.co;
+  const race=!!game.co,left=capLeft();
+  const over=left<=0||reported&&(!sdk?scene.reopened:race?scene.again:!(scene.id&&scene.pin));
+  if(!sdk){
+    // The viewer itself never started, or its key was refused: that is no
+    // street's fault. Open it once more for this card.
+    if(!scene.reopened){scene.reopened=true;ask(true);}
+  }else if(race){
+    // Only the server calls a race off, and then nobody loses it. Told that
+    // this street failed, it can deal the card again on another one.
+    if(reported||over){
+      game.co.stuck?.(round.n);
+      if(!scene.again){scene.again=true;ask();}
+    }
+  }else if(!over&&scene.id&&scene.pin){scene.id="";ask();}
+  if(!over){loading=setTimeout(failure,left);return;}
+  text("message",race?"Street unavailable. Waiting for the server…":"Street unavailable. The clock is paused.");
+  $("retry").hidden=race;
 }
-$("retry").onclick=()=>{frame.remove();frame=null;sdk=false;load();};
+$("retry").onclick=()=>{scene.id=scene.first;frame?.remove();frame=null;sdk=false;load();};
 window.addEventListener("message",event=>{
-  if(!frame||event.source!==frame.contentWindow||event.origin!==render||!scene)return;
+  if(!frame||event.source!==frame.contentWindow||event.origin!==render)return;
   const m=event.data;
-  if(m?.type==="sdkready"){sdk=true;post("load",scene);return;}
-  if(m?.type==="authfail"){failure();return;}
+  if(m?.type==="sdkready"){
+    sdk=true;
+    if(!scene)return;
+    post("load",scene);
+    // The street is only now asked for: its first try starts here, inside the same cap.
+    if(!visible&&capLeft()>0){clearTimeout(loading);loading=setTimeout(failure,Math.min(firstTry,capLeft()));}
+    return;
+  }
+  if(!scene)return;
+  if(m?.type==="authfail"){sdk=false;failure(true);return;}
   if(m?.type==="key"){key(m.key);return;}
   if(m?.token!==serial)return;
-  if(m.type==="failed"){failure();return;}
+  if(m.type==="failed"){failure(true);return;}
   if(m.type==="camera"&&game.rivalOut&&visible&&!scene.watch)game.co.camera(round.n,m.camera);
   if(m.type!=="painted"||visible)return;
   clearTimeout(loading);visible=true;$("shade").hidden=true;
@@ -613,7 +647,8 @@ async function finish(g){
 const newCode=()=>crypto.randomUUID().slice(0,8).toUpperCase();
 function raceClock(){
   if(!visible||scene.watch||game.answered===round.n)return;
-  controls(true);startTimer(game.clock.end-performance.now());
+  if(!accept)controls(true);
+  startTimer(game.clock.end-performance.now());
 }
 // Local practice only. The coordinator stays connected and owns the handoff.
 function queueWarmup(g){
@@ -663,31 +698,51 @@ function queueWarmup(g){
   start.id="startWarmup";
   start.title="Unranked · Your race starts automatically";
 }
-async function race(options={}){
+async function race(options={},streetFailed=false){
   if(!await online()||game)return;
   panel.close();
   const {invite,series=false,category="worldwide",level="medium"}=options;
   const co=E.createRaceCoordinator(raceLink(api,render,profile.id));
-  const g=game={co,options,points:0,rival:0};
+  const g=game={co,options,points:0,rival:0,streetFailed};
   card(series?"Best of 5":"Versus",invite?invite.code:"Finding a player…",
-    invite?.host?"Waiting for a friend. Share this link or give them the code to enter in Versus.":
-    invite?"Joining your friend…":category+" · "+level+" · Web, iPhone and Android");
+    (streetFailed?"That street would not load. Finding a new race. ":"")+
+    (invite?.host?"Waiting for a friend. Share this link or give them the code to enter in Versus.":
+    invite?"Joining your friend…":category+" · "+level+" · Web, iPhone and Android"));
   if(invite?.host)action("Share room link",()=>share("Race me in GeoSwiper! Enter "+invite.code+" in Versus or join here.","#room="+invite.code+(series?"&series=5":"")),true);
   queueWarmup(g);
   action("Cancel",goHome);
   co.onUpdate=u=>{if(g===game)raceUpdate(g,u);};
   co.search(invite?"worldwide":category,invite?"easy":level,false,invite,{on:true,bestOf5:series});
 }
+// "about 3 h", "about 20 min": until the oldest race of the last 24 hours no longer counts.
+function capWait(ms){
+  const minutes=Math.max(1,Math.ceil(ms/60000));
+  return "about "+(minutes>=90?Math.round(minutes/60)+" h":minutes+" min");
+}
 function raceUpdate(g,u){
   const co=g.co;
   switch(u.type){
-    case "offer":card("Versus","Player found!","Connecting to your opponent…");co.confirm(u.offer.offerId);break;
+    case "offer":
+      card("Versus","Player found!","Connecting to your opponent…");
+      // Ready is said only for a player who is looking: a hidden tab can show no
+      // street, and the race would be called off for the other player. It is
+      // said on the way back if the offer is still open (visibilitychange).
+      if(document.hidden)g.offer=u.offer.offerId;else co.confirm(u.offer.offerId);
+      break;
     case "offerClosed":case "rivalLeftBeforeStart":
-      g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");queueWarmup(g);action("Cancel",goHome);break;
+      g.offer=null;g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");queueWarmup(g);action("Cancel",goHome);break;
     case "matched":
-      Object.assign(g,{match:u.match,racing:true,rivalOut:false,points:0,rival:0,clock:null,answered:null});
-      card("Versus","You vs "+u.match.opponent.name,"Get ready · The race starts automatically.");break;
-    case "card":g.clock=null;g.choice=null;draw(u.card);break;
+      Object.assign(g,{offer:null,match:u.match,racing:true,rivalOut:false,points:0,rival:0,clock:null,answered:null,out:false,playedAgain:false,seriesShown:null});
+      card("Versus","You vs "+u.match.opponent.name,"Get ready · The race starts automatically.");
+      // The viewer starts during the countdown, not on the first card's time.
+      warm();break;
+    case "card":
+      if(u.card.redeal&&scene&&!scene.watch&&round?.n===u.card.n){
+        // The card on screen, dealt again on another street: only the picture changes.
+        if(!visible){round=u.card;scene.id=u.card.panoId;load();}
+        break;
+      }
+      g.clock=null;g.choice=null;draw(u.card);break;
     case "clock":
       g.clock={n:u.n,end:performance.now()+u.leftMs};
       if(round?.n===u.n&&scene)raceClock();
@@ -699,7 +754,7 @@ function raceUpdate(g,u){
       g.answered=v.n;
       g.points+=v.points??(v.result==="correct"?1:0);
       text("score","You "+g.points);reveal(v.answer,v.result,v.place.label);
-      if(v.out)text("mode","Your run is over");
+      if(v.out){g.out=true;text("mode","Your run is over");}
       break;
     }
     case "rival":
@@ -715,6 +770,15 @@ function raceUpdate(g,u){
     case "connection":case "rivalConnection":
       text($("arena").hidden?"status":"detail",u.connected?"Connected":u.type==="connection"?"Reconnecting…":"Opponent reconnecting…");break;
     case "noRace":case "seriesLost":case "ended":{
+      g.offer=null;g.seriesShown=null;
+      const imagery=u.ending?.kind==="cancelled"&&u.ending.reason==="imagery";
+      if(imagery&&g.match.series){
+        // The server says next whether this game is played again. Until then
+        // nothing here leaves the series.
+        g.playedAgain=true;
+        card("Best of 5 · "+g.match.opponent.name,"That street would not load","This game doesn’t count. Waiting for the server…");
+        action("Back to play",goHome);break;
+      }
       g.racing=false;
       const result=u.ending?.result;
       if(result){
@@ -729,18 +793,34 @@ function raceUpdate(g,u){
         const reason=u.reason?.kind??u.ending?.reason;
         card("Versus","Race unavailable",({noPlayer:"Nobody joined this time.",tooMany:"You’ve reached the race limit. Try later.",
           paused:"Racing is paused. Try again shortly.",imagery:"A street didn’t load. This game doesn’t count.",
-          stillRacing:"You’re already racing on another device.",seriesOff:"Best of 5 is unavailable. Try a single game."})[reason]||"The race couldn’t continue. Try again in a moment.");
+          stillRacing:"You’re already racing on another device.",seriesOff:"Best of 5 is unavailable. Try a single game.",
+          unreachable:"Live racing can’t be reached right now. Check your connection and try again.",
+          restarting:"Live racing is restarting. Try again shortly.",missedStart:"The match timed out.",
+          refused:"Live racing couldn’t confirm your player. Reload GeoSwiper and try again.",
+          raceCap:"You’ve reached the live race limit for the last 24 hours."+(u.reason?.retryAfterMs==null?"":
+            " Your next race opens in "+capWait(u.reason.retryAfterMs)+".")})[reason]||"The race couldn’t continue. Try again in a moment.");
       }
       action("Play again",()=>{co.stop();game=null;race(g.options.invite?{invite:{host:true,code:newCode()},series:g.options.series}:g.options);},true);
-      action("Back to play",goHome);break;
+      action("Back to play",goHome);
+      // A street that would not load is nobody's race to lose: the same race is
+      // looked for again, once, for a player who was still in it and is looking.
+      if(imagery&&!g.streetFailed&&!g.out&&!document.hidden){co.stop();game=null;race(g.options,true);}
+      break;
     }
     case "series":{
       const s=u.series,done=s.status==="over";
       g.racing=!done;
+      // The server repeats where the series stands whenever it is asked. The
+      // same word leaves the card and a button already pressed as they are.
+      const sent=!!(done?s.rematch?.you:s.ready?.you);
+      const shown=[s.id,s.status,s.game,s.you,s.rival,s.result,sent].join();
+      if(g.seriesShown===shown)break;
+      g.seriesShown=shown;
       if(done&&s.result==="won"&&g.celebrated!==s.id){effect("serieswin");g.celebrated=s.id;}
       card("Best of 5 · "+g.match.opponent.name,done?({won:"Series won!",lost:"Series lost",tie:"Series tied",cancelled:"Series ended"})[s.result]:"Game "+s.game+" up next",
-        "Games won · "+s.you+" – "+s.rival);
-      const b=action(done?"Rematch":"Ready for next game",()=>{b.disabled=true;b.textContent="Waiting for your opponent…";done?co.rematch():co.nextGame();},true);
+        (g.playedAgain&&!done?"That street would not load. Game "+s.game+" is played again. ":"")+"Games won · "+s.you+" – "+s.rival);
+      const b=action(sent?"Waiting for your opponent…":done?"Rematch":"Ready for next game",()=>{b.disabled=true;b.textContent="Waiting for your opponent…";done?co.rematch():co.nextGame();},true);
+      b.disabled=sent;
       if(done){
         if(g.match.opponent.id)action("Player options",()=>opponentActions(g));
         action("Back to play",goHome);
@@ -777,6 +857,8 @@ $("find").onclick=async()=>{
 };
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden)return;
+  // An offer that came while the tab was hidden. The engine drops a Ready for one that has closed.
+  if(game?.offer){game.co.confirm(game.offer);game.offer=null;}
   if(game?.co)game.co.probe();
   else if(!game&&!panel.open&&profile?.day!==today())accountReady=refresh().then(reload);
 });
@@ -803,3 +885,5 @@ if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
 window.addEventListener("hashchange",()=>{
   if(!game && /^#(room=|daily(?:&|$)|login$|password$|reset$)/.test(location.hash))location.reload();
 });
+// index.html dims the lobby until every handler above is attached.
+document.body.classList.remove("starting");
