@@ -120,7 +120,18 @@
   <p hidden id="lostCode">No code or verified email? Check Apple Passwords or Google Password Manager for GeoSwiper. <a href="/support/#login" target="_blank" rel="noopener">Get help</a></p>
   <a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/support/" target="_blank" rel="noopener">Help</a>
  </section>
- <section id="user" hidden><a id="protect" class="email-link" href="/account/#setup" hidden>Protect your scores · Verify an email</a><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><a id="deleteProvider" class="email-link" href="/play/" hidden>Delete account</a><div id="passwordOptions" class="login-options"><a href="/connect/#link" class="email-link" id="connectLogin">Connect Google</a><a href="/account/#disconnect" class="email-link">Disconnect a sign-in</a><button id="managePassword">Change password</button><a class="email-link" id="emailSetup" href="/account/#setup" hidden>Set up recovery email</a><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
+ <section id="playerName" hidden>
+   <form id="nameForm">
+     <label for="publicName">Public name</label>
+     <input id="publicName" autocomplete="nickname" required maxlength="32" placeholder="Choose a name" aria-describedby="nameHint">
+     <p id="nameHint">3–16 characters. Your sign-in and scores stay the same.</p>
+     <label class="nameRules"><input id="nameConsent" type="checkbox" required> I agree to use a respectful name with no contact details or ads.</label>
+     <p id="nameWarning" role="alert"></p>
+     <button id="savePublicName" class="primary" type="submit">Save name</button>
+     <button id="keepPublicName" class="ghost" type="button">Keep my name</button>
+   </form>
+ </section>
+ <section id="user" hidden><button type="button" id="editPublicName" class="ghost">Edit name</button><a id="protect" class="email-link" href="/account/#setup" hidden>Protect your scores · Verify an email</a><p id="record"></p><p>Your rated games and Daily 10 follow this login across devices.</p><a id="deleteProvider" class="email-link" href="/play/" hidden>Delete account</a><div id="passwordOptions" class="login-options"><a href="/connect/#link" class="email-link" id="connectLogin">Connect Google</a><a href="/account/#disconnect" class="email-link">Disconnect a sign-in</a><button id="managePassword">Change password</button><a class="email-link" id="emailSetup" href="/account/#setup" hidden>Set up recovery email</a><button id="getCode">Get a recovery code</button></div><p id="logout-error" role="alert"></p><button id="logout">Log out</button></section>
  <section id="backup" hidden>
   <p id="backupStatus"></p>
   <p>Save this one-time code in your password manager. It can reset your password. Keep it private.</p>

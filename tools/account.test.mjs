@@ -172,7 +172,42 @@ test("Apple web and phone callbacks stay with the original guest and sign-in req
     }else{
       assert.deepEqual(calls[1],["provider-begin",{action:"save",playerId}]);
       assert.deepEqual(calls.at(-1),["provider-finish",{grant,confirmDelete:false}]);
-      assert.equal(destination,"/play/");
+      assert.equal(destination,"/play/#player-name");
     }
   }
+});
+
+test("a saved player can keep their name or retry a rejected edit on the same profile",async()=>{
+  const nodes={}, $=id=>nodes[id]??={disabled:false,hidden:false};
+  const calls=[],ctx={$,player:{id:"a",name:"Map Heron",rating:791},game:null,
+    panel:{open:false,close(){this.open=false;}},
+    open(section){assert.equal(section,"playerName");ctx.panel.open=true;},
+    identity(player){ctx.player=player;},
+    async api(path,body){
+      calls.push({path,...body});
+      if(body.name==="Taken")throw Error("Name taken");
+      return {player:{...ctx.player,name:body.name}};
+    }};
+  assert.ok(config.rewrites[0].source.includes("display-name"));
+  runInNewContext(full.slice(full.indexOf("let nameOwner="),full.indexOf("function open(section")),ctx);
+  $("editPublicName").onclick();
+  assert.equal($("publicName").value,"Map Heron");
+  $("keepPublicName").onclick();
+  assert.equal(calls.length,0);
+  $("editPublicName").onclick();
+  const submit=()=>$("nameForm").onsubmit({preventDefault(){}});
+  $("publicName").value="Taken";$("nameConsent").checked=true;
+  await submit();
+  assert.equal($("nameWarning").textContent,"Name taken");
+  assert.equal(ctx.panel.open,true);
+  $("publicName").value=" Sky Gull ";
+  await submit();
+  assert.deepEqual(calls.at(-1),{path:"display-name",name:"Sky Gull",playerId:"a",agreed:true});
+  assert.equal(ctx.player.name,"Sky Gull");
+  assert.equal(ctx.player.rating,791);
+  assert.equal(ctx.panel.open,false);
+  $("editPublicName").onclick();
+  ctx.player={id:"b",name:"Other"};
+  await submit();
+  assert.equal(calls.length,2);
 });

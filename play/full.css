@@ -150,3 +150,11 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,#302d22 0%,#14
 #queueWarmup a{color:#bedcfb;font-size:13px}
 #outro #queueWarmup button{padding:9px 5px;overflow-wrap:anywhere;white-space:normal}
 #queueWarmup button:disabled{opacity:.65}
+
+#nameForm{display:grid;gap:12px;margin-top:18px}
+#nameForm #publicName{background:#191815;color:inherit;border:2px solid var(--sun);border-radius:12px;font:700 20px var(--sans);width:100%;min-width:0;padding:13px}
+#nameForm .nameRules{display:flex;align-items:center;gap:10px;cursor:pointer;line-height:1.4}
+#nameForm #nameConsent{width:22px;height:22px;flex:none;accent-color:var(--sun)}
+#nameForm p{margin:0}
+#nameWarning:empty{display:none}
+#nameWarning{color:#ffad98}

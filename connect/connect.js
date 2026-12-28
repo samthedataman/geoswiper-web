@@ -53,7 +53,7 @@ async function prove(provider,credential){
       return;
     }
     await api("provider-finish",{grant,confirmDelete:action==="delete"});
-    location.replace("/play/");
+    location.replace(action==="delete"?"/play/":"/play/#player-name");
   }catch(e){failed(e);}
 }
 

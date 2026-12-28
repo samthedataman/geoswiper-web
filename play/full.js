@@ -33,6 +33,33 @@ async function refresh() {
   } catch { /* All five streets remain playable as a guest. */ }
 }
 const panel=$("panel");
+let nameOwner=null;
+function editPublicName(){
+  if(!player||game)return;
+  nameOwner=player.id;
+  $("publicName").value=/^Guest /i.test(player.name)?"":player.name;
+  $("keepPublicName").textContent="Keep "+player.name;
+  $("nameConsent").checked=false;
+  $("nameWarning").textContent="";
+  open("playerName","Pick your player name");
+}
+$("editPublicName").onclick=editPublicName;
+$("keepPublicName").onclick=()=>panel.close();
+$("nameForm").onsubmit=async e=>{
+  e.preventDefault();
+  const owner=nameOwner,save=$("savePublicName");
+  if(save.disabled||!owner||owner!==player?.id)return;
+  save.disabled=true;
+  try{
+    const {player:updated}=await api("display-name",{playerId:owner,name:$("publicName").value.trim(),agreed:$("nameConsent").checked});
+    if(updated?.id!==owner||player?.id!==owner)return;
+    identity(updated);
+    $("saved").textContent="Signed in · "+updated.name;
+    if(panel.open&&!$("playerName").hidden&&nameOwner===owner)panel.close();
+  }catch(err){
+    if(owner===nameOwner)$("nameWarning").textContent=err.message;
+  }finally{save.disabled=false;}
+};
 function open(section,title) {
   for (const s of panel.querySelectorAll("section")) s.hidden=s.id!==section;
   $("heading").textContent=title;
@@ -40,6 +67,7 @@ function open(section,title) {
   panel.scrollTop=0;
 }
 panel.addEventListener("close",()=>{
+  nameOwner=null;
   signupChallenge=null;
   $("credentials").reset();
   $("backupCode").textContent="";
@@ -761,6 +789,7 @@ dayCard();
 if(location.hash==="#reset")account("reset-password");
 if(location.hash==="#password")account("change-password");
 if(location.hash==="#login")accountReady.then(()=>account());
+if(location.hash==="#player-name")accountReady.then(()=>{if(player&&!panel.open)editPublicName();});
 if(/^[A-F0-9]{8}$/.test(challenges.get("room")||"")){
   const code=challenges.get("room");
   accountReady.then(()=>{
