@@ -726,8 +726,10 @@ function raceUpdate(g,u){
       card("Versus","Player found!","Connecting to your opponent…");
       // Ready is said only for a player who is looking: a hidden tab can show no
       // street, and the race would be called off for the other player. It is
-      // said on the way back if the offer is still open (visibilitychange).
-      if(document.hidden)g.offer=u.offer.offerId;else co.confirm(u.offer.offerId);
+      // said on the way back if the offer is still open (visibilitychange). A
+      // private room is the exception: its host shares the link from another
+      // tab, and both players asked for this race, so it is made at once.
+      if(document.hidden&&!g.options.invite)g.offer=u.offer.offerId;else co.confirm(u.offer.offerId);
       break;
     case "offerClosed":case "rivalLeftBeforeStart":
       g.offer=null;g.racing=false;card("Versus","Finding a player…","Your opponent left. Looking again.");queueWarmup(g);action("Cancel",goHome);break;

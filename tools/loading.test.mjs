@@ -313,6 +313,19 @@ test("a hidden tab does not say Ready for the player: it says so on the way back
   assert.deepEqual(again.sent("confirm"),[{type:"confirm",offerId:"offer-two"}],"a tab in view answers at once, as before");
 });
 
+test("a private room's host who is in another tab when the friend joins still gets the race",async t=>{
+  const view=await page(t);
+  await view.press(view.$("host"));
+  const socket=view.socket;
+  socket.say({type:"hello"});await settle();
+  socket.say({type:"waiting",waitMs:120000});
+  assert.equal(view.sent("join")[0].invite.host,true);
+  view.tab(true);
+  socket.say({type:"found",offerId:"offer-room",opponent:{id:"friend",name:"Friend",platform:"ios"},confirmMs:10000});
+  assert.deepEqual(view.sent("confirm"),[{type:"confirm",offerId:"offer-room"}],"the room's race is made without the host looking");
+  view.tab(false);
+  assert.equal(view.sent("confirm").length,1,"said once");
+});
 test("a Best of 5 game called off for a street keeps the series and never offers a way to lose it",async t=>{
   const view=await page(t);
   await view.press(view.$("find"));
