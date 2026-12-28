@@ -6,8 +6,8 @@
   "short_name": "GeoSwiper",
   "description": "Take on the Daily 10, explore the world and race players on iPhone, Android and web.",
   "display": "standalone",
-  "theme_color": "#141311",
-  "background_color": "#141311",
+  "theme_color": "#FBF6EA",
+  "background_color": "#FBF6EA",
   "categories": ["games", "education"],
   "prefer_related_applications": false,
   "related_applications": [

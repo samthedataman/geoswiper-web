@@ -481,8 +481,10 @@
         if (pins[place.key]) pins[place.key].remove(); /* one pin a place: a replay recolours it */
         var m = new m3.Marker3DElement({ position: { lat: cur.lat, lng: cur.lng, altitude: 0 }, altitudeMode: 'CLAMP_TO_GROUND', sizePreserved: true });
         var t = d.createElement('template');
+        /* the marker is drawn by Google, outside our stylesheet's reach: read the colours out of the tokens */
+        var css = getComputedStyle(d.documentElement), ink = css.getPropertyValue('--gs-text').trim();
         t.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="46" viewBox="0 0 36 46"><path d="M18 44C11 34 3 27 3 18a15 15 0 0 1 30 0c0 9-8 16-15 26Z" fill="' +
-          (right ? '#35d07f' : '#ff5e4d') + '" stroke="#141311" stroke-width="3"/><circle cx="18" cy="18" r="5.5" fill="#141311"/></svg>';
+          css.getPropertyValue(right ? '--gs-right' : '--gs-wrong').trim() + '" stroke="' + ink + '" stroke-width="3"/><circle cx="18" cy="18" r="5.5" fill="' + ink + '"/></svg>';
         m.append(t);
         map.append(m);
         pins[place.key] = m;
