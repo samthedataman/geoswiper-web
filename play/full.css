@@ -51,7 +51,7 @@ body{overflow:auto;background:radial-gradient(ellipse at 48% -14%,rgba(var(--gs-
 #arena{flex:1;min-height:340px;-webkit-user-select:none;user-select:none}
 #scene::selection,#scene iframe::selection{background:transparent}
 .bar{background:var(--paper);padding:calc(8px + env(safe-area-inset-top)) var(--pad) 8px;gap:clamp(10px,2.3vw,32px);font-size:18px}
-#clock{margin-left:auto;font-size:22px;font-variant-numeric:tabular-nums;color:var(--mark)}
+#clock{margin-left:auto;font-size:22px;font-variant-numeric:tabular-nums;color:var(--gs-sky)}
 #clock.late{color:var(--brick)}
 #opponent{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #scene iframe,#shade{display:flex;position:absolute;inset:0;height:100%;width:100%;border:none}
