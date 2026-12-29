@@ -7,12 +7,11 @@
 <title>GeoSwiper: guess where on Earth you are</title>
 <meta name="description" content="GeoSwiper drops you onto a real street somewhere in the world. Look around, walk down the road, and pick one of two answers before the clock runs out. Play on iPhone, Android or the web.">
 <link rel="canonical" href="https://geoswiper.com/">
-<!-- the top of this page is the night header of the stage in both themes, so the browser bar is night too -->
-<meta name="theme-color" content="#141311" data-fixed>
-<meta name="color-scheme" content="light dark">
-<!-- "js" puts the headline on the night window while assets/try.js is on its way. If that script
+<meta name="theme-color" content="#FBF6EA">
+<meta name="color-scheme" content="light">
+<!-- "js" puts the headline on the empty window while assets/try.js is on its way. If that script
      has not started the stage after four seconds, the class comes off and the page shows as shipped. -->
-<script>(function(r){r.classList.add("js");try{var t=localStorage.getItem("gs-theme");if(t==="light"||t==="dark")r.setAttribute("data-theme",t)}catch(e){}setTimeout(function(){var s=document.getElementById("stage");if(!s||s.getAttribute("data-state")==="static")r.classList.remove("js")},4000)})(document.documentElement)</script>
+<script>(function(r){r.classList.add("js");setTimeout(function(){var s=document.getElementById("stage");if(!s||s.getAttribute("data-state")==="static")r.classList.remove("js")},4000)})(document.documentElement)</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GeoSwiper">
 <meta property="og:url" content="https://geoswiper.com/">
@@ -52,8 +51,6 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
   <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
   <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
   <symbol id="i-skip-forward" viewBox="0 0 24 24"><path d="M5 5.5v13a1 1 0 0 0 1.6.8l8.7-6.5a1 1 0 0 0 0-1.6L6.6 4.7A1 1 0 0 0 5 5.5Z"/><path d="M19 5v14"/></symbol>
@@ -79,7 +76,6 @@
     <div class="bar">
       <a class="brand" href="/" aria-label="GeoSwiper home"><picture><source srcset="/assets/icon-96.webp" type="image/webp"><img src="/icon-192.png" width="192" height="192" alt=""></picture><span>GeoSwiper</span></a>
       <nav class="nav-links" aria-label="Primary"><a href="#rules">The rules</a></nav>
-      <button type="button" class="iconbtn theme-toggle" data-theme-toggle hidden aria-label="Switch to dark theme"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <a class="web-login" href="/play/#login">Log in</a>
       <a class="store ios-link" aria-label="Download GeoSwiper for iPhone on the App Store" href="https://apps.apple.com/us/app/geoswiper/id6787602895" data-app-store data-live><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span class="store-t"><small data-store-line>Download on the</small> <b>App Store</b></span></a>
       <a class="store play-link" href="https://play.google.com/store/apps/details?id=com.geoswipe.app" aria-label="Download GeoSwiper for Android on Google Play"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg><span class="store-t"><small>Android</small><b>Google Play</b></span></a>
